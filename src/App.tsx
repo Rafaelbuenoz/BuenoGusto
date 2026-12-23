@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet } from 'lucide-react'
+import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet, ImagePlus, Sparkles } from 'lucide-react'
 import type { Recipe, ShoppingItem, ShoppingList, IngredientPrice } from './types'
 import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem, getIngredientPrices, saveIngredientPrice, deleteIngredientPrice } from './lib/db'
+
+type AiMode = 'dish' | 'ingredients' | 'recipe-photo' | 'text'
+type AiRecipeDraft = { title: string; category: Recipe['category']; description: string; prepMinutes: number; cookMinutes: number; servings: number; difficulty: Recipe['difficulty']; ingredients: { name: string; amount: number; unit: string }[]; steps: string[]; confidence: string; notes: string[] }
 
 type Page = 'Início' | 'Receitas' | 'Lista de compras' | 'Custos' | 'Favoritos' | 'Configurações'
 const nav: { label: Page; icon: typeof Home }[] = [
@@ -64,6 +67,14 @@ function App() {
   const [cookRating, setCookRating] = useState(5)
   const [cookNotes, setCookNotes] = useState('')
   const [cookPhoto, setCookPhoto] = useState<string | undefined>()
+  const [showAi, setShowAi] = useState(false)
+  const [aiMode, setAiMode] = useState<AiMode>('dish')
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiImage, setAiImage] = useState<string | undefined>()
+  const [aiFileName, setAiFileName] = useState('')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const [aiDraft, setAiDraft] = useState<AiRecipeDraft | null>(null)
 
   useEffect(() => {
     getRecipes().then(setRecipes)
@@ -202,6 +213,50 @@ function App() {
   }
   const formatMoney = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
+
+  const readAiImage = (file?: File) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setAiError('Escolha um arquivo de imagem.'); return }
+    if (file.size > 3 * 1024 * 1024) { setAiError('A imagem deve ter até 3 MB.'); return }
+    const reader = new FileReader()
+    reader.onload = () => { setAiImage(String(reader.result)); setAiFileName(file.name); setAiError('') }
+    reader.onerror = () => setAiError('Não foi possível ler essa imagem.')
+    reader.readAsDataURL(file)
+  }
+  const runAiAnalysis = async () => {
+    if (aiMode === 'text' && !aiPrompt.trim()) { setAiError('Cole o texto da receita ou descreva o prato.'); return }
+    if (aiMode !== 'text' && !aiImage) { setAiError('Adicione uma foto para continuar.'); return }
+    setAiBusy(true); setAiError(''); setAiDraft(null)
+    try {
+      const response = await fetch('/api/ai', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: aiMode, prompt: aiPrompt.trim(), image: aiImage })
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'A análise não foi concluída.')
+      const draft = payload.recipe as AiRecipeDraft
+      if (!draft?.title || !Array.isArray(draft.ingredients) || !Array.isArray(draft.steps)) throw new Error('A IA retornou uma receita incompleta. Tente outra foto ou descrição.')
+      setAiDraft(draft)
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : 'Falha ao conversar com a IA.')
+    } finally { setAiBusy(false) }
+  }
+  const saveAiDraft = async () => {
+    if (!aiDraft) return
+    const recipe: Recipe = {
+      id: crypto.randomUUID(), title: aiDraft.title.trim(), category: aiDraft.category,
+      description: aiDraft.description || 'Receita criada com ajuda da IA.',
+      prepMinutes: Math.max(0, Number(aiDraft.prepMinutes) || 0), cookMinutes: Math.max(0, Number(aiDraft.cookMinutes) || 0),
+      servings: Math.max(1, Number(aiDraft.servings) || 1), difficulty: aiDraft.difficulty || 'Médio',
+      ingredients: aiDraft.ingredients.filter(item => item.name.trim()).map(item => ({ id: crypto.randomUUID(), name: item.name.trim(), amount: Math.max(0.01, Number(item.amount) || 1), unit: item.unit || 'unidade' })),
+      steps: aiDraft.steps.map(step => step.trim()).filter(Boolean), favorite: false, createdAt: new Date().toISOString(), cookHistory: []
+    }
+    if (!recipe.ingredients.length || !recipe.steps.length) { setAiError('A receita precisa ter ingredientes e etapas.'); return }
+    await saveRecipe(recipe); setRecipes(await getRecipes()); setSelected(recipe); setServings(recipe.servings)
+    setShowAi(false); setAiDraft(null); setAiImage(undefined); setAiPrompt(''); setPage('Receitas')
+    notify('Receita criada após sua revisão!')
+  }
+
   const addRecipe = async (form: FormData) => {
     const title = String(form.get('title') || '').trim()
     const ingredientsText = String(form.get('ingredients') || '')
@@ -277,7 +332,7 @@ function App() {
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><button className="add-button" onClick={() => { setEditingRecipe(null); setShowForm(true) }}><Plus size={17} /> Nova receita</button></header>
+      <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><div className="topbar-actions"><button className="ai-launch-button" onClick={() => { setShowAi(true); setAiError(''); setAiDraft(null) }}><Sparkles size={16} /> Criar com IA</button><button className="add-button" onClick={() => { setEditingRecipe(null); setShowForm(true) }}><Plus size={17} /> Nova receita</button></div></header>
       {page === 'Início' && <div className="page-content">
         <section className="welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> SEU CADERNO, SEU TEMPERO</span><h1>O prazer de cozinhar<br /><em>começa por aqui.</em></h1><p>Suas receitas favoritas, organizadas em um só lugar.</p></div><div className="welcome-art"><div className="art-circle"><ChefHat size={52} strokeWidth={1} /></div><span>feito com<br />carinho</span></div></section>
         <section className="quick-stats"><div><span>NO SEU CADERNO</span><strong>{recipes.length.toString().padStart(2, '0')}</strong><small>receitas guardadas</small></div><div><span>SEUS FAVORITOS</span><strong>{recipes.filter(r => r.favorite).length.toString().padStart(2, '0')}</strong><small>para repetir sempre</small></div><div><span>NA LISTA</span><strong>{shopping.filter(x => !x.checked).length.toString().padStart(2, '0')}</strong><small>itens para comprar</small></div></section>
@@ -343,6 +398,39 @@ function App() {
     <footer className="mobile-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Icon size={19} /><small>{label === 'Lista de compras' ? 'Compras' : label}</small></button>)}</footer>
 
     {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><section className="recipe-cost-inline"><div className="cost-section-heading"><div><span className="eyebrow">CUSTO ESTIMADO</span><h3>Quanto custa esta receita?</h3></div><button className="text-link" onClick={() => { setSelected(null); setPage('Custos') }}>Gerenciar preços <ArrowRight size={14} /></button></div>{(() => { const cost = recipeCost(selected, ingredientPrices); return <><div className="recipe-cost-values"><strong>{cost.known ? formatMoney(cost.total * servings / selected.servings) : 'Ainda sem dados'}</strong><span>{cost.known ? formatMoney(cost.total / selected.servings) + ' por porção' : 'Registre os preços dos ingredientes na área Custos.'}</span></div><small>{cost.known} de {cost.totalIngredients} ingredientes precificados</small></> })()}</section><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol>{selected.cookHistory?.length ? <section className="cook-history"><h3>Histórico de preparos</h3>{[...selected.cookHistory].reverse().map(record => <article className="cook-history-entry" key={record.id}><div><b>{new Date(record.date).toLocaleDateString('pt-BR')}</b><span>{'★'.repeat(record.rating)}{'☆'.repeat(5 - record.rating)}</span></div>{record.photo && <img src={record.photo} alt="Prato preparado" />}{record.notes && <p>{record.notes}</p>}</article>)}</section> : null}</div></div></div>}
+
+
+    {showAi && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !aiBusy) setShowAi(false) }}><section className="ai-modal">
+      <div className="form-head"><div><span className="eyebrow">COZINHA INTELIGENTE</span><h2>Uma ideia vira receita.</h2><p>Envie uma foto ou texto. A IA prepara um rascunho para você revisar.</p></div><button className="modal-close" onClick={() => setShowAi(false)} disabled={aiBusy}><X /></button></div>
+      {!aiDraft ? <>
+        <div className="ai-mode-grid">
+          <button className={aiMode === 'dish' ? 'active' : ''} onClick={() => { setAiMode('dish'); setAiError('') }}><ImagePlus size={18}/><b>Foto de um prato</b><small>Identificar e sugerir como preparar</small></button>
+          <button className={aiMode === 'ingredients' ? 'active' : ''} onClick={() => { setAiMode('ingredients'); setAiError('') }}><Leaf size={18}/><b>Meus ingredientes</b><small>Ideias com o que tenho em casa</small></button>
+          <button className={aiMode === 'recipe-photo' ? 'active' : ''} onClick={() => { setAiMode('recipe-photo'); setAiError('') }}><BookOpen size={18}/><b>Foto de uma receita</b><small>Ler texto impresso ou manuscrito</small></button>
+          <button className={aiMode === 'text' ? 'active' : ''} onClick={() => { setAiMode('text'); setAiError('') }}><Sparkles size={18}/><b>Texto livre</b><small>Organizar uma receita ou ideia</small></button>
+        </div>
+        {aiMode !== 'text' && <label className="ai-upload"><ImagePlus size={22}/><b>{aiFileName || 'Escolher imagem'}</b><small>JPG, PNG ou WEBP · até 3 MB</small><input type="file" accept="image/*" capture="environment" onChange={e => readAiImage(e.target.files?.[0])}/></label>}
+        {aiImage && aiMode !== 'text' && <div className="ai-image-preview"><img src={aiImage} alt="Imagem selecionada para análise"/><button className="subtle-button" onClick={() => { setAiImage(undefined); setAiFileName('') }}><X size={14}/> Remover foto</button></div>}
+        <label className="ai-prompt-label">{aiMode === 'text' ? 'Cole a receita, ingredientes ou descreva sua ideia' : 'Algum detalhe extra? (opcional)'}<textarea value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} rows={4} placeholder={aiMode === 'ingredients' ? 'Ex.: também tenho arroz, ovos e queijo. Quero algo rápido.' : aiMode === 'recipe-photo' ? 'Ex.: a receita está escrita à mão no caderno.' : aiMode === 'dish' ? 'Ex.: quero uma versão simples, sem forno.' : 'Cole aqui os ingredientes e o modo de preparo...'} /></label>
+        <p className="ai-privacy-note">A imagem ou texto será enviado ao serviço de IA configurado no servidor para análise. Nada será salvo no seu caderno até você aprovar.</p>
+        {aiError && <p className="ai-error">{aiError}</p>}
+        <button className="add-button full-button" disabled={aiBusy} onClick={runAiAnalysis}>{aiBusy ? <><span className="ai-spinner"/> Analisando...</> : <><Sparkles size={16}/> Analisar e montar receita</>}</button>
+      </> : <>
+        <div className="ai-review-banner"><Sparkles size={17}/><span>Rascunho gerado. Confira os detalhes e ajuste o que precisar antes de salvar.</span></div>
+        <div className="ai-review-form">
+          <label>Nome da receita<input value={aiDraft.title} onChange={e => setAiDraft(d => d ? {...d,title:e.target.value} : d)}/></label>
+          <div className="form-two"><label>Categoria<select value={aiDraft.category} onChange={e => setAiDraft(d => d ? {...d,category:e.target.value as Recipe['category']} : d)}><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Porções<input type="number" min="1" value={aiDraft.servings} onChange={e => setAiDraft(d => d ? {...d,servings:Number(e.target.value)} : d)}/></label></div>
+          <label>Descrição<textarea rows={2} value={aiDraft.description} onChange={e => setAiDraft(d => d ? {...d,description:e.target.value} : d)}/></label>
+          <div className="form-two"><label>Preparo (min)<input type="number" min="0" value={aiDraft.prepMinutes} onChange={e => setAiDraft(d => d ? {...d,prepMinutes:Number(e.target.value)} : d)}/></label><label>Cozimento (min)<input type="number" min="0" value={aiDraft.cookMinutes} onChange={e => setAiDraft(d => d ? {...d,cookMinutes:Number(e.target.value)} : d)}/></label></div>
+          <label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea rows={6} value={aiDraft.ingredients.map(i => [i.name,i.amount,i.unit].join(' | ')).join('\n')} onChange={e => setAiDraft(d => d ? {...d,ingredients:e.target.value.split('\n').filter(Boolean).map(line => {const [name,amount,unit] = line.split('|').map(x=>x.trim());return {name:name||'',amount:Number(amount)||1,unit:unit||'unidade'}})} : d)}/></label>
+          <label>Modo de preparo <small>Uma etapa por linha</small><textarea rows={6} value={aiDraft.steps.join('\n')} onChange={e => setAiDraft(d => d ? {...d,steps:e.target.value.split('\n')} : d)}/></label>
+          {aiDraft.notes?.length > 0 && <div className="ai-notes"><b>Observações da IA</b>{aiDraft.notes.map((note,i)=><p key={i}>• {note}</p>)}</div>}
+          <p className="ai-confidence">Confiança estimada pela IA: {aiDraft.confidence || 'não informada'}. Quantidades e tempos são sugestões, não medições.</p>
+        </div>
+        {aiError && <p className="ai-error">{aiError}</p>}
+        <div className="ai-review-actions"><button className="subtle-button" onClick={() => setAiDraft(null)}>Voltar</button><button className="add-button" onClick={saveAiDraft}><Check size={16}/> Aprovar e salvar receita</button></div>
+      </>}
+    </section></div>}
 
     {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false) }}><form className="form-modal" action={undefined} onSubmit={e => { e.preventDefault(); addRecipe(new FormData(e.currentTarget)) }}><div className="form-head"><div><span className="eyebrow">NOVO CAPÍTULO</span><h2>{editingRecipe ? 'Editar receita' : 'Adicionar receita'}</h2></div><button type="button" className="modal-close" onClick={() => setShowForm(false)}><X /></button></div><label>Nome da receita<input name="title" required defaultValue={editingRecipe?.title || ''} placeholder="Ex.: Bolo de cenoura" /></label><label>Categoria<select name="category" defaultValue={editingRecipe?.category || 'Doces'}><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Descrição<textarea name="description" defaultValue={editingRecipe?.description || ''} placeholder="Conte um pouquinho sobre ela..." /></label><label>Link de imagem (opcional)<input name="image" type="url" defaultValue={editingRecipe?.image || ''} placeholder="https://..." /></label><div className="form-two"><label>Preparo (min)<input name="prep" type="number" min="0" defaultValue={editingRecipe?.prepMinutes ?? 15} /></label><label>Cozimento (min)<input name="cook" type="number" min="0" defaultValue={editingRecipe?.cookMinutes ?? 0} /></label><label>Porções<input name="servings" type="number" min="1" defaultValue={editingRecipe?.servings ?? 4} /></label></div><label>Dificuldade<select name="difficulty" defaultValue={editingRecipe?.difficulty || 'Fácil'}><option>Fácil</option><option>Médio</option><option>Avançado</option></select></label><label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea name="ingredients" rows={4} defaultValue={editingRecipe?.ingredients.map(i => [i.name, i.amount, i.unit].join(' | ')).join('\n') || ''} placeholder={'Farinha | 2 | xícaras\nAçúcar | 1 | xícara'} /></label><label>Modo de preparo <small>Uma etapa por linha</small><textarea name="steps" rows={4} defaultValue={editingRecipe?.steps.join('\n') || ''} placeholder={'Misture os ingredientes secos.\nAdicione os líquidos e mexa.'} /></label><button className="add-button full-button" type="submit"><Plus size={17} /> {editingRecipe ? 'Salvar alterações' : 'Salvar receita'}</button></form></div>}
 
