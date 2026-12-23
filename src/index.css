@@ -335,3 +335,89 @@ body { font-size: 16px; }
   .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cost-recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Aproveitamento real da área útil no desktop */
+@media (min-width: 701px) {
+  .page-content {
+    width: 100%;
+    max-width: 1900px;
+    padding: 42px clamp(28px, 3.25vw, 68px) 68px;
+    margin-inline: auto;
+  }
+
+  .topbar {
+    padding-inline: clamp(28px, 3.25vw, 68px);
+  }
+
+  .shopping-panel,
+  .settings-panel,
+  .shopping-tools,
+  .privacy-note,
+  .cost-entry-panel,
+  .cost-recipe-section,
+  .price-history-section,
+  .cost-disclaimer {
+    width: 100%;
+    max-width: none;
+  }
+
+  .search-row,
+  .search-box {
+    width: 100%;
+    max-width: none;
+  }
+
+  .recipe-grid {
+    grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+    gap: clamp(18px, 1.5vw, 28px);
+  }
+
+  .recipe-card,
+  .recipe-card-body {
+    min-width: 0;
+  }
+
+  .image-button {
+    height: clamp(170px, 15vw, 245px);
+  }
+
+  .featured-card .image-button {
+    height: clamp(180px, 16vw, 260px);
+  }
+
+  .recipe-picker-grid,
+  .cost-recipe-grid {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .cooking-layout {
+    width: 100%;
+    max-width: 1900px;
+    grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+    gap: clamp(32px, 3vw, 64px);
+    padding: 48px clamp(28px, 3.25vw, 68px);
+  }
+
+  .cook-instruction {
+    max-width: 900px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .page-content {
+    padding-inline: 26px;
+  }
+
+  .recipe-grid,
+  .recipe-picker-grid,
+  .cost-recipe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .shopping-panel,
+  .settings-panel {
+    padding: 24px;
+  }
+}
