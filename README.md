@@ -1,12 +1,12 @@
 # Bueno Gusto
 
-Caderno pessoal de receitas, com visual gastronômico premium e arquitetura local-first.
+Caderno pessoal de receitas com visual gastronômico premium e arquitetura local-first.
 
 ## Stack
 - React + TypeScript + Vite
 - Tailwind CSS v4 (pipeline Vite)
-- IndexedDB para receitas, listas de compras, preços e histórico
-- PWA com manifest e service worker
+- IndexedDB para receitas, listas, preços e histórico
+- PWA com service worker, cache offline e instalação
 - Vercel Functions para integração de IA no servidor
 
 ## Rodar localmente
@@ -15,45 +15,50 @@ npm install
 npm run dev
 ```
 
-## Build
+## Build e testes
 ```bash
+npm run test
 npm run build
 npm run preview
 ```
 
 ## Recursos
-- Dashboard, cadastro, edição, busca e favoritos.
-- Modo cozinha com passos, timer e tela ativa quando suportado.
+- Cadastro, edição, busca, categorias e favoritos.
+- Modo cozinha com etapas, timer e tela ativa quando suportado.
 - Registro de preparos com fotos, notas e avaliação.
 - Listas de compras múltiplas e consolidação de ingredientes.
 - Gestão de custos e histórico de preços.
-- Assistente de IA para analisar foto de prato, foto de ingredientes, foto de receita e texto.
-- Revisão editável do rascunho da IA antes de salvar.
-- Backup e restauração em JSON.
-- Persistência local via IndexedDB.
+- Assistente de IA para fotos e textos, com revisão antes de salvar.
+- Backup JSON validado e restauração transacional.
+- PWA instalável e cache offline de recursos visitados.
+- Atualização do app com aviso antes de recarregar.
+- Dados locais preservados entre versões do aplicativo.
+
+## Offline e instalação
+Acesse o Bueno Gusto uma primeira vez com internet. O service worker armazena a estrutura do app e os arquivos visitados; receitas, listas, preços e histórico ficam no IndexedDB do navegador. Depois, o app pode abrir sem conexão neste mesmo dispositivo e navegador.
+
+A IA depende de internet e de uma chave de API configurada no servidor. Fontes externas, como Google Fonts, podem não carregar offline. O cache não é sincronização: os dados não são compartilhados entre dispositivos.
+
+Use o botão de instalação quando o navegador o oferecer. No iPhone/iPad, use Compartilhar > Adicionar à Tela de Início no Safari.
+
+## Backup e restauração
+Exporte backups regularmente. A restauração substitui os dados atuais do dispositivo e é executada em uma transação do IndexedDB, para evitar uma restauração parcial em caso de falha. Backups antigos sem listas de compras ou preços são migrados com valores padrão.
 
 ## Configuração da IA
-
 A IA usa a OpenAI Responses API por uma função server-side em `/api/ai`. A chave nunca deve ser enviada ao navegador.
 
-1. Crie uma chave de API na plataforma OpenAI.
+1. Crie uma chave na plataforma OpenAI.
 2. Na Vercel, abra Project Settings > Environment Variables.
-3. Adicione `OPENAI_API_KEY` com a chave secreta.
-4. Opcionalmente, defina `OPENAI_MODEL` (padrão: `gpt-6.1-terra`).
-5. Faça um novo deploy para disponibilizar a função.
+3. Adicione `OPENAI_API_KEY`.
+4. Opcionalmente, defina `OPENAI_MODEL`.
+5. Faça um novo deploy.
 
-Para desenvolvimento local, use um arquivo `.env.local` com essas variáveis. Não faça commit desse arquivo. A API é cobrada separadamente da assinatura ChatGPT e depende de créditos/faturamento da plataforma OpenAI.
+Para desenvolvimento local, use `.env.local` e não faça commit desse arquivo. A API é cobrada separadamente da assinatura ChatGPT.
 
-**Segurança:** o endpoint é público nesta versão sem login. Antes de divulgar amplamente, configure proteção contra abuso/limites de requisição na camada da Vercel. O endpoint limita tamanho de texto e imagem, mas esses limites não substituem rate limiting.
+**Segurança:** o endpoint de IA é público nesta versão sem login. Antes de divulgar amplamente, configure proteção contra abuso e limite de requisições.
 
 ## Dados e privacidade
-As receitas e dados pessoais ficam no navegador/dispositivo. A imagem ou texto enviados ao assistente são encaminhados à OpenAI para análise quando o usuário solicita. A chamada usa `store: false`; isso não substitui a política de retenção e tratamento do provedor. Limpar os dados do site pode apagar o caderno. Exporte backups regularmente.
-
-## Próximas etapas
-1. Validar build e fluxo real com chave de API configurada.
-2. Refinar importação por URL e extração de receitas externas.
-3. Testes e endurecimento do endpoint público.
-4. Sincronização opcional futura com Supabase.
+Receitas e dados pessoais ficam no navegador/dispositivo. Imagens e textos enviados ao assistente são encaminhados ao serviço de IA quando o usuário solicita. A chamada usa `store: false`, sem que isso substitua a política de retenção do provedor. Limpar os dados do site pode apagar o caderno. Exporte backups regularmente.
 
 ## Deploy na Vercel
 - Build Command: `npm run build`
