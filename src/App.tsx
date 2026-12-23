@@ -1,19 +1,49 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer } from 'lucide-react'
-import type { Recipe, ShoppingItem, ShoppingList } from './types'
-import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem } from './lib/db'
+import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet } from 'lucide-react'
+import type { Recipe, ShoppingItem, ShoppingList, IngredientPrice } from './types'
+import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem, getIngredientPrices, saveIngredientPrice, deleteIngredientPrice } from './lib/db'
 
-type Page = 'Início' | 'Receitas' | 'Lista de compras' | 'Favoritos' | 'Configurações'
+type Page = 'Início' | 'Receitas' | 'Lista de compras' | 'Custos' | 'Favoritos' | 'Configurações'
 const nav: { label: Page; icon: typeof Home }[] = [
   { label: 'Início', icon: Home }, { label: 'Receitas', icon: BookOpen },
-  { label: 'Lista de compras', icon: ShoppingBasket }, { label: 'Favoritos', icon: Heart },
+  { label: 'Lista de compras', icon: ShoppingBasket }, { label: 'Custos', icon: Wallet }, { label: 'Favoritos', icon: Heart },
   { label: 'Configurações', icon: Settings },
 ]
+
+function normalizeCostName(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
+}
+function costUnitInfo(value: string) {
+  const unit = normalizeCostName(value)
+  const units: Record<string, { dimension: string; factor: number }> = {
+    g: { dimension: 'mass', factor: 1 }, gr: { dimension: 'mass', factor: 1 }, grama: { dimension: 'mass', factor: 1 }, gramas: { dimension: 'mass', factor: 1 },
+    kg: { dimension: 'mass', factor: 1000 }, quilo: { dimension: 'mass', factor: 1000 }, quilos: { dimension: 'mass', factor: 1000 }, mg: { dimension: 'mass', factor: 0.001 },
+    ml: { dimension: 'volume', factor: 1 }, mililitro: { dimension: 'volume', factor: 1 }, mililitros: { dimension: 'volume', factor: 1 },
+    l: { dimension: 'volume', factor: 1000 }, litro: { dimension: 'volume', factor: 1000 }, litros: { dimension: 'volume', factor: 1000 },
+    un: { dimension: 'count', factor: 1 }, unidade: { dimension: 'count', factor: 1 }, unidades: { dimension: 'count', factor: 1 }
+  }
+  return units[unit] || { dimension: 'custom:' + unit, factor: 1 }
+}
+function ingredientCost(ingredient: { name: string; amount: number; unit: string }, prices: IngredientPrice[]) {
+  const targetUnit = costUnitInfo(ingredient.unit)
+  const match = prices.filter(entry => normalizeCostName(entry.ingredientName) === normalizeCostName(ingredient.name) && entry.quantity > 0 && entry.totalPrice >= 0)
+    .filter(entry => costUnitInfo(entry.unit).dimension === targetUnit.dimension)
+    .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt))[0]
+  if (!match) return null
+  const priceUnit = costUnitInfo(match.unit)
+  return ingredient.amount * targetUnit.factor / priceUnit.factor * (match.totalPrice / match.quantity)
+}
+function recipeCost(recipe: Recipe, prices: IngredientPrice[]) {
+  const values = recipe.ingredients.map(ingredient => ingredientCost(ingredient, prices))
+  const known = values.filter((value): value is number => value !== null)
+  return { total: known.reduce((sum, value) => sum + value, 0), known: known.length, totalIngredients: values.length, missing: recipe.ingredients.filter((ingredient, index) => values[index] === null) }
+}
 
 function App() {
   const [page, setPage] = useState<Page>('Início')
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [shopping, setShopping] = useState<ShoppingItem[]>([])
+  const [ingredientPrices, setIngredientPrices] = useState<IngredientPrice[]>([])
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([])
   const [activeShoppingList, setActiveShoppingList] = useState('default-list')
   const [selectedShoppingRecipes, setSelectedShoppingRecipes] = useState<string[]>([])
@@ -38,6 +68,7 @@ function App() {
   useEffect(() => {
     getRecipes().then(setRecipes)
     getShopping().then(setShopping)
+    getIngredientPrices().then(setIngredientPrices)
     getShoppingLists().then(lists => { setShoppingLists(lists); if (lists.length) setActiveShoppingList(lists[0].id) })
   }, [])
 
@@ -131,7 +162,7 @@ function App() {
   }
 
   const exportBackup = () => {
-    const blob = new Blob([JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), recipes, shopping, shoppingLists }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), recipes, shopping, shoppingLists, ingredientPrices }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a'); a.href = url; a.download = 'bueno-gusto-backup.json'; a.click(); URL.revokeObjectURL(url)
   }
@@ -144,9 +175,32 @@ function App() {
       await clearShopping()
       for (const item of data.shopping as ShoppingItem[]) await saveShopping(item)
       if (Array.isArray(data.shoppingLists)) for (const list of data.shoppingLists as ShoppingList[]) await saveShoppingList(list)
+      if (Array.isArray(data.ingredientPrices)) for (const entry of data.ingredientPrices as IngredientPrice[]) await saveIngredientPrice(entry)
+      setIngredientPrices(await getIngredientPrices())
       setRecipes(await getRecipes()); setShopping(await getShopping()); setShoppingLists(await getShoppingLists()); notify('Backup restaurado com sucesso')
     } catch { notify('Não foi possível restaurar esse arquivo') }
   }
+
+
+  const addIngredientPrice = async (form: FormData) => {
+    const ingredientName = String(form.get('ingredientName') || '').trim()
+    const quantity = Number(form.get('quantity'))
+    const totalPrice = Number(String(form.get('totalPrice') || '').replace(',', '.'))
+    const unit = String(form.get('unit') || '').trim()
+    if (!ingredientName || !unit || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(totalPrice) || totalPrice < 0) {
+      notify('Confira ingrediente, quantidade e preço'); return
+    }
+    const entry: IngredientPrice = { id: crypto.randomUUID(), ingredientName, quantity, unit, totalPrice, store: String(form.get('store') || '').trim(), purchasedAt: String(form.get('purchasedAt') || new Date().toISOString().slice(0, 10)) }
+    await saveIngredientPrice(entry)
+    setIngredientPrices(await getIngredientPrices())
+    notify('Preço registrado no histórico')
+  }
+  const removeIngredientPrice = async (id: string) => {
+    await deleteIngredientPrice(id)
+    setIngredientPrices(await getIngredientPrices())
+    notify('Registro de preço removido')
+  }
+  const formatMoney = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
   const addRecipe = async (form: FormData) => {
     const title = String(form.get('title') || '').trim()
@@ -251,6 +305,33 @@ function App() {
         </div>
       </div>}
 
+
+      {page === 'Custos' && <div className="page-content">
+        <section className="page-intro"><span className="eyebrow">CADA INGREDIENTE CONTA</span><h1>Custos da cozinha.</h1><p>Registre o que você paga e acompanhe o custo estimado das suas receitas.</p></section>
+        <div className="cost-summary">
+          <div><span>INGREDIENTES COM PREÇO</span><strong>{new Set(ingredientPrices.map(entry => normalizeCostName(entry.ingredientName))).size}</strong><small>itens no histórico</small></div>
+          <div><span>RECEITAS CADASTRADAS</span><strong>{recipes.length}</strong><small>no seu caderno</small></div>
+          <div><span>REGISTROS DE PREÇO</span><strong>{ingredientPrices.length}</strong><small>compras registradas</small></div>
+        </div>
+        <section className="cost-entry-panel">
+          <div className="cost-section-heading"><div><span className="eyebrow">NOVO REGISTRO</span><h2>Quanto você pagou?</h2><p>Informe o tamanho da embalagem e o preço total. O Bueno Gusto calcula o custo por unidade.</p></div></div>
+          <form className="cost-form" onSubmit={e => { e.preventDefault(); addIngredientPrice(new FormData(e.currentTarget)); e.currentTarget.reset() }}>
+            <label>Ingrediente<input name="ingredientName" list="cost-ingredient-options" required placeholder="Ex.: Chocolate ao leite" /><datalist id="cost-ingredient-options">{Array.from(new Set(recipes.flatMap(recipe => recipe.ingredients.map(item => item.name)))).map(name => <option key={name} value={name} />)}</datalist></label>
+            <div className="cost-form-row"><label>Quantidade comprada<input name="quantity" type="number" min="0.001" step="any" required placeholder="Ex.: 1" /></label><label>Unidade<input name="unit" required placeholder="Ex.: kg, g, L, ml, unidade" /></label></div>
+            <div className="cost-form-row"><label>Preço pago (R$)<input name="totalPrice" type="number" min="0" step="0.01" required placeholder="Ex.: 12,90" /></label><label>Data da compra<input name="purchasedAt" type="date" defaultValue={new Date().toISOString().slice(0,10)} /></label></div>
+            <label>Mercado / fornecedor (opcional)<input name="store" placeholder="Ex.: Supermercado do bairro" /></label>
+            <button className="add-button" type="submit"><Plus size={16} /> Registrar preço</button>
+          </form>
+        </section>
+        <section className="cost-recipe-section"><div className="cost-section-heading"><div><span className="eyebrow">SEU RECEITUÁRIO</span><h2>Quanto custa preparar?</h2><p>O cálculo usa o preço mais recente de cada ingrediente compatível.</p></div></div>
+          {recipes.length ? <div className="cost-recipe-grid">{recipes.map(recipe => { const cost = recipeCost(recipe, ingredientPrices); return <article className="cost-recipe-card" key={recipe.id}><div><span>{recipe.category}</span><h3>{recipe.title}</h3></div><strong>{cost.known ? formatMoney(cost.total) : 'Sem dados'}</strong><small>{cost.known ? formatMoney(cost.total / recipe.servings) + ' por porção' : 'Registre os preços dos ingredientes'}</small><div className="cost-coverage"><i style={{ width: (cost.totalIngredients ? cost.known / cost.totalIngredients * 100 : 0) + '%' }} /></div><small>{cost.known} de {cost.totalIngredients} ingredientes com preço</small>{cost.missing.length > 0 && <p>Faltando: {cost.missing.slice(0,3).map(item => item.name).join(', ')}{cost.missing.length > 3 ? '…' : ''}</p>}</article> })}</div> : <div className="empty-state"><BookOpen size={28} /><h3>Adicione uma receita primeiro</h3><p>Os custos aparecem aqui assim que você cadastrar suas receitas.</p></div>}
+        </section>
+        <section className="price-history-section"><div className="cost-section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Histórico de preços</h2><p>Os registros mais recentes aparecem primeiro.</p></div></div>
+          {ingredientPrices.length ? [...ingredientPrices].sort((a,b) => b.purchasedAt.localeCompare(a.purchasedAt)).map(entry => <article className="price-history-item" key={entry.id}><div><b>{entry.ingredientName}</b><small>{entry.quantity} {entry.unit} · {new Date(entry.purchasedAt + 'T12:00:00').toLocaleDateString('pt-BR')}{entry.store ? ' · ' + entry.store : ''}</small></div><strong>{formatMoney(entry.totalPrice)}</strong><small>{formatMoney(entry.totalPrice / entry.quantity)} / {entry.unit}</small><button className="icon-button danger-button" onClick={() => removeIngredientPrice(entry.id)} aria-label="Excluir registro"><Trash2 size={15} /></button></article>) : <div className="empty-state compact"><Wallet size={28} /><h3>Nenhum preço registrado</h3><p>Adicione sua primeira compra para começar a calcular.</p></div>}
+        </section>
+        <p className="cost-disclaimer">Estimativas baseadas nos preços que você registra. Itens sem preço cadastrado ficam fora do total até serem informados. Conversões automáticas limitadas a g/kg, ml/L e unidades; outras medidas precisam corresponder exatamente.</p>
+      </div>}
+
       {page === 'Configurações' && <div className="page-content">
         <section className="page-intro"><span className="eyebrow">CUIDE DO SEU CADERNO</span><h1>Seu espaço.</h1><p>Seus dados ficam salvos neste dispositivo. Faça backups para manter suas receitas seguras.</p></section>
         <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas e lista de compras em um arquivo JSON. Guarde-o em um lugar seguro.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
@@ -261,7 +342,7 @@ function App() {
 
     <footer className="mobile-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Icon size={19} /><small>{label === 'Lista de compras' ? 'Compras' : label}</small></button>)}</footer>
 
-    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol>{selected.cookHistory?.length ? <section className="cook-history"><h3>Histórico de preparos</h3>{[...selected.cookHistory].reverse().map(record => <article className="cook-history-entry" key={record.id}><div><b>{new Date(record.date).toLocaleDateString('pt-BR')}</b><span>{'★'.repeat(record.rating)}{'☆'.repeat(5 - record.rating)}</span></div>{record.photo && <img src={record.photo} alt="Prato preparado" />}{record.notes && <p>{record.notes}</p>}</article>)}</section> : null}</div></div></div>}
+    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><section className="recipe-cost-inline"><div className="cost-section-heading"><div><span className="eyebrow">CUSTO ESTIMADO</span><h3>Quanto custa esta receita?</h3></div><button className="text-link" onClick={() => { setSelected(null); setPage('Custos') }}>Gerenciar preços <ArrowRight size={14} /></button></div>{(() => { const cost = recipeCost(selected, ingredientPrices); return <><div className="recipe-cost-values"><strong>{cost.known ? formatMoney(cost.total) : 'Ainda sem dados'}</strong><span>{cost.known ? formatMoney(cost.total / selected.servings) + ' por porção' : 'Registre os preços dos ingredientes na área Custos.'}</span></div><small>{cost.known} de {cost.totalIngredients} ingredientes precificados</small></> })()}</section><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol>{selected.cookHistory?.length ? <section className="cook-history"><h3>Histórico de preparos</h3>{[...selected.cookHistory].reverse().map(record => <article className="cook-history-entry" key={record.id}><div><b>{new Date(record.date).toLocaleDateString('pt-BR')}</b><span>{'★'.repeat(record.rating)}{'☆'.repeat(5 - record.rating)}</span></div>{record.photo && <img src={record.photo} alt="Prato preparado" />}{record.notes && <p>{record.notes}</p>}</article>)}</section> : null}</div></div></div>}
 
     {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false) }}><form className="form-modal" action={undefined} onSubmit={e => { e.preventDefault(); addRecipe(new FormData(e.currentTarget)) }}><div className="form-head"><div><span className="eyebrow">NOVO CAPÍTULO</span><h2>{editingRecipe ? 'Editar receita' : 'Adicionar receita'}</h2></div><button type="button" className="modal-close" onClick={() => setShowForm(false)}><X /></button></div><label>Nome da receita<input name="title" required defaultValue={editingRecipe?.title || ''} placeholder="Ex.: Bolo de cenoura" /></label><label>Categoria<select name="category" defaultValue={editingRecipe?.category || 'Doces'}><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Descrição<textarea name="description" defaultValue={editingRecipe?.description || ''} placeholder="Conte um pouquinho sobre ela..." /></label><label>Link de imagem (opcional)<input name="image" type="url" defaultValue={editingRecipe?.image || ''} placeholder="https://..." /></label><div className="form-two"><label>Preparo (min)<input name="prep" type="number" min="0" defaultValue={editingRecipe?.prepMinutes ?? 15} /></label><label>Cozimento (min)<input name="cook" type="number" min="0" defaultValue={editingRecipe?.cookMinutes ?? 0} /></label><label>Porções<input name="servings" type="number" min="1" defaultValue={editingRecipe?.servings ?? 4} /></label></div><label>Dificuldade<select name="difficulty" defaultValue={editingRecipe?.difficulty || 'Fácil'}><option>Fácil</option><option>Médio</option><option>Avançado</option></select></label><label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea name="ingredients" rows={4} defaultValue={editingRecipe?.ingredients.map(i => [i.name, i.amount, i.unit].join(' | ')).join('\n') || ''} placeholder={'Farinha | 2 | xícaras\nAçúcar | 1 | xícara'} /></label><label>Modo de preparo <small>Uma etapa por linha</small><textarea name="steps" rows={4} defaultValue={editingRecipe?.steps.join('\n') || ''} placeholder={'Misture os ingredientes secos.\nAdicione os líquidos e mexa.'} /></label><button className="add-button full-button" type="submit"><Plus size={17} /> {editingRecipe ? 'Salvar alterações' : 'Salvar receita'}</button></form></div>}
 
