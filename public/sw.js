@@ -1,10 +1,14 @@
 const CACHE_PREFIX = 'bueno-gusto-'
-const CACHE = CACHE_PREFIX + 'shell-v7'
+const CACHE = CACHE_PREFIX + 'shell-v8'
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.svg', '/icon-512.svg']
 const MAX_RUNTIME_ENTRIES = 90
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)))
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE)
+    await cache.addAll(APP_SHELL)
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', event => {
