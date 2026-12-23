@@ -36,7 +36,7 @@ function ingredientCost(ingredient: { name: string; amount: number; unit: string
 function recipeCost(recipe: Recipe, prices: IngredientPrice[]) {
   const values = recipe.ingredients.map(ingredient => ingredientCost(ingredient, prices))
   const known = values.filter((value): value is number => value !== null)
-  return { total: known.reduce((sum, value) => sum + value, 0), known: known.length, totalIngredients: values.length, missing: recipe.ingredients.filter((ingredient, index) => values[index] === null) }
+  return { total: known.reduce((sum, value) => sum + value, 0), known: known.length, totalIngredients: values.length, missing: recipe.ingredients.filter((_, index) => values[index] === null) }
 }
 
 function App() {
