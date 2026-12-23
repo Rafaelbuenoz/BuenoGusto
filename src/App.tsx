@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet, ImagePlus, Sparkles } from 'lucide-react'
+import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet, ImagePlus } from 'lucide-react'
 import type { Recipe, ShoppingItem, ShoppingList, IngredientPrice } from './types'
 import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem, getIngredientPrices, saveIngredientPrice, deleteIngredientPrice } from './lib/db'
 
