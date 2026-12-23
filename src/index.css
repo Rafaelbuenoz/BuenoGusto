@@ -682,3 +682,15 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
  .mobile-nav{background:#ffffffed;backdrop-filter:blur(20px);border-top:1px solid #e7ece5;box-shadow:0 -8px 28px #1737250c}.mobile-nav button.active{color:#1c613c}
  .modal-backdrop{padding:0;align-items:flex-end}.recipe-modal,.form-modal{max-height:94vh;border-radius:20px 20px 0 0}.modal-content{padding:22px}.form-modal{padding:24px 18px}
 }
+
+/* Shopping quantity stepper */
+.shopping-item{display:grid;grid-template-columns:minmax(180px,1fr) minmax(120px,auto) auto;align-items:center;gap:14px}
+.shopping-item-check{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
+.shopping-quantity{margin-left:0!important;white-space:nowrap}
+.purchase-stepper{display:flex;align-items:center;gap:9px;padding:4px 6px;border:1px solid #e7ebe4;border-radius:9px;background:#fafbf8;color:#405744;white-space:nowrap}
+.purchase-stepper button{width:27px;height:27px;border:0;border-radius:6px;background:#edf2eb;color:#315940;font-size:19px;line-height:1;cursor:pointer}
+.purchase-stepper button:disabled{opacity:.35;cursor:not-allowed}
+.purchase-stepper strong{min-width:16px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.purchase-stepper span{font-size:10px;color:#778275}
+.shopping-item.checked .purchase-stepper{opacity:.55}
+@media(max-width:700px){.shopping-item{grid-template-columns:minmax(0,1fr) auto;gap:8px}.shopping-item-check{grid-column:1/-1}.shopping-quantity{grid-column:1;grid-row:2}.purchase-stepper{grid-column:2;grid-row:2}}
