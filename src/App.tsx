@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet, ImagePlus } from 'lucide-react'
 import type { Recipe, ShoppingItem, ShoppingList, IngredientPrice } from './types'
-import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem, getIngredientPrices, saveIngredientPrice, deleteIngredientPrice } from './lib/db'
+import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem, getIngredientPrices, saveIngredientPrice, deleteIngredientPrice, replaceAllData } from './lib/db'
+import { validateBackupData } from './lib/backup'
 
 type AiMode = 'dish' | 'ingredients' | 'recipe-photo' | 'text'
 type AiRecipeDraft = { title: string; category: Recipe['category']; description: string; prepMinutes: number; cookMinutes: number; servings: number; difficulty: Recipe['difficulty']; ingredients: { name: string; amount: number; unit: string }[]; steps: string[]; confidence: string; notes: string[] }
@@ -75,6 +76,9 @@ function App() {
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState('')
   const [aiDraft, setAiDraft] = useState<AiRecipeDraft | null>(null)
+  const [isOnline, setIsOnline] = useState(navigator.onLine)
+  const [canInstall, setCanInstall] = useState(false)
+  const [updateReady, setUpdateReady] = useState(false)
 
   useEffect(() => {
     getRecipes().then(setRecipes)
@@ -84,6 +88,27 @@ function App() {
   }, [])
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2600) }
+
+  useEffect(() => {
+    const online = () => setIsOnline(true)
+    const offline = () => setIsOnline(false)
+    const installAvailable = () => setCanInstall(true)
+    const updateAvailable = () => setUpdateReady(true)
+    window.addEventListener('online', online)
+    window.addEventListener('offline', offline)
+    window.addEventListener('bg:install-available', installAvailable)
+    window.addEventListener('bg:update-ready', updateAvailable)
+    return () => {
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', offline)
+      window.removeEventListener('bg:install-available', installAvailable)
+      window.removeEventListener('bg:update-ready', updateAvailable)
+    }
+  }, [])
+
+  const installApp = () => window.dispatchEvent(new Event('bg:install'))
+  const applyAppUpdate = () => window.dispatchEvent(new Event('bg:apply-update'))
+
 
   useEffect(() => {
     if (!timerRunning) return
@@ -180,16 +205,18 @@ function App() {
   const importBackup = async (file?: File) => {
     if (!file) return
     try {
-      const data = JSON.parse(await file.text())
-      if (!Array.isArray(data.recipes) || !Array.isArray(data.shopping)) throw new Error('Arquivo inválido')
-      for (const r of data.recipes as Recipe[]) await saveRecipe(r)
-      await clearShopping()
-      for (const item of data.shopping as ShoppingItem[]) await saveShopping(item)
-      if (Array.isArray(data.shoppingLists)) for (const list of data.shoppingLists as ShoppingList[]) await saveShoppingList(list)
-      if (Array.isArray(data.ingredientPrices)) for (const entry of data.ingredientPrices as IngredientPrice[]) await saveIngredientPrice(entry)
+      const parsed = validateBackupData(JSON.parse(await file.text()))
+      if (!window.confirm('Restaurar este backup vai substituir as receitas, listas e preços atuais deste dispositivo. Exporte um backup atual antes de continuar. Deseja prosseguir?')) return
+      await replaceAllData(parsed)
       setIngredientPrices(await getIngredientPrices())
-      setRecipes(await getRecipes()); setShopping(await getShopping()); setShoppingLists(await getShoppingLists()); notify('Backup restaurado com sucesso')
-    } catch { notify('Não foi possível restaurar esse arquivo') }
+      setRecipes(await getRecipes())
+      setShopping(await getShopping())
+      setShoppingLists(await getShoppingLists())
+      setSelected(null)
+      notify('Backup restaurado com segurança')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Não foi possível restaurar esse arquivo')
+    }
   }
 
 
@@ -333,6 +360,11 @@ function App() {
 
     <main className="main-area">
       <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><div className="topbar-actions"><button className="ai-launch-button" onClick={() => { setShowAi(true); setAiError(''); setAiDraft(null) }}><Sparkles size={16} /> Criar com IA</button><button className="add-button" onClick={() => { setEditingRecipe(null); setShowForm(true) }}><Plus size={17} /> Nova receita</button></div></header>
+      <div className="app-status" role="status">
+        {!isOnline && <span className="offline-status"><span/> Você está offline. Suas receitas e listas continuam disponíveis neste dispositivo.</span>}
+        {isOnline && <span className="online-status"><span/> Sincronização local ativa</span>}
+        <div>{canInstall && <button onClick={installApp}>Instalar aplicativo</button>}{updateReady && <button onClick={applyAppUpdate}>Atualizar Bueno Gusto</button>}</div>
+      </div>
       {page === 'Início' && <div className="page-content">
         <section className="welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> SEU CADERNO, SEU TEMPERO</span><h1>O prazer de cozinhar<br /><em>começa por aqui.</em></h1><p>Suas receitas favoritas, organizadas em um só lugar.</p></div><div className="welcome-art"><div className="art-circle"><ChefHat size={52} strokeWidth={1} /></div><span>feito com<br />carinho</span></div></section>
         <section className="quick-stats"><div><span>NO SEU CADERNO</span><strong>{recipes.length.toString().padStart(2, '0')}</strong><small>receitas guardadas</small></div><div><span>SEUS FAVORITOS</span><strong>{recipes.filter(r => r.favorite).length.toString().padStart(2, '0')}</strong><small>para repetir sempre</small></div><div><span>NA LISTA</span><strong>{shopping.filter(x => !x.checked).length.toString().padStart(2, '0')}</strong><small>itens para comprar</small></div></section>
@@ -388,10 +420,11 @@ function App() {
       </div>}
 
       {page === 'Configurações' && <div className="page-content">
-        <section className="page-intro"><span className="eyebrow">CUIDE DO SEU CADERNO</span><h1>Seu espaço.</h1><p>Seus dados ficam salvos neste dispositivo. Faça backups para manter suas receitas seguras.</p></section>
-        <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas, listas de compras e histórico de preços em um arquivo JSON. Guarde-o em um lugar seguro.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
+        <section className="page-intro"><span className="eyebrow">CUIDE DO SEU CADERNO</span><h1>Seu espaço.</h1><p>Suas receitas ficam neste dispositivo. O app pode abrir offline depois da primeira visita. Faça backups para manter tudo seguro.</p></section>
+        <div className="settings-panel"><div className="settings-icon"><CookingPot /></div><div><h3>Aplicativo e acesso offline</h3><p>Instale o Bueno Gusto na tela inicial ou no computador. Depois da primeira abertura online, as telas e seus dados locais ficam disponíveis sem conexão. Recursos de IA precisam de internet.</p>{canInstall ? <button className="add-button" onClick={installApp}>Instalar Bueno Gusto</button> : <small className="settings-hint">Se o navegador oferecer instalação, o botão aparecerá no topo.</small>}</div></div>
+        <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas, listas de compras e histórico de preços em um arquivo JSON. Guarde-o em um lugar seguro. A restauração substitui os dados atuais deste dispositivo.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
         <div className="settings-panel"><div className="settings-icon"><Upload /></div><div><h3>Restaurar um backup</h3><p>Restaure receitas, listas de compras e histórico de preços de um backup Bueno Gusto.</p><label className="subtle-button upload-label"><Upload size={15} /> Escolher arquivo<input type="file" accept="application/json,.json" onChange={e => importBackup(e.target.files?.[0])} hidden /></label></div></div>
-        <div className="privacy-note"><Leaf size={18} /><span><b>Privacidade em primeiro lugar.</b> Não existe conta ou sincronização em nuvem nesta versão. As receitas ficam armazenadas localmente no navegador.</span></div>
+        <div className="privacy-note"><Leaf size={18} /><span><b>Privacidade em primeiro lugar.</b> Não existe conta ou sincronização em nuvem nesta versão. Receitas, listas e preços ficam no armazenamento local do navegador. O cache offline não substitui backups.</span></div>
       </div>}
     </main>
 
