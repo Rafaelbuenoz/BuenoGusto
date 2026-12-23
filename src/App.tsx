@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useState } from 'react'
+import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, SlidersHorizontal, X, Check, Trash2, Camera, Download, Upload, ChevronRight, Leaf, CookingPot } from 'lucide-react'
+import type { Recipe, ShoppingItem } from './types'
+import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping } from './lib/db'
+
+type Page = 'Início' | 'Receitas' | 'Lista de compras' | 'Favoritos' | 'Configurações'
+const nav: { label: Page; icon: typeof Home }[] = [
+  { label: 'Início', icon: Home }, { label: 'Receitas', icon: BookOpen },
+  { label: 'Lista de compras', icon: ShoppingBasket }, { label: 'Favoritos', icon: Heart },
+  { label: 'Configurações', icon: Settings },
+]
+
+function App() {
+  const [page, setPage] = useState<Page>('Início')
+  const [recipes, setRecipes] = useState<Recipe[]>([])
+  const [shopping, setShopping] = useState<ShoppingItem[]>([])
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState<Recipe | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [toast, setToast] = useState('')
+  const [servings, setServings] = useState(12)
+
+  useEffect(() => {
+    getRecipes().then(setRecipes)
+    getShopping().then(setShopping)
+  }, [])
+
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2600) }
+  const updateRecipe = async (recipe: Recipe) => {
+    await saveRecipe(recipe)
+    setRecipes(await getRecipes())
+  }
+  const toggleFavorite = (recipe: Recipe) => updateRecipe({ ...recipe, favorite: !recipe.favorite })
+  const filtered = useMemo(() => recipes.filter(r => (page !== 'Favoritos' || r.favorite) && (r.title.toLowerCase().includes(query.toLowerCase()) || r.ingredients.some(i => i.name.toLowerCase().includes(query.toLowerCase())))), [recipes, query, page])
+
+  const addIngredients = async (recipe: Recipe) => {
+    const existing = [...shopping]
+    recipe.ingredients.forEach(i => {
+      const found = existing.find(x => x.name.toLowerCase() === i.name.toLowerCase() && x.unit === i.unit)
+      if (found) found.amount += i.amount * servings / recipe.servings
+      else existing.push({ id: crypto.randomUUID(), name: i.name, amount: i.amount * servings / recipe.servings, unit: i.unit, checked: false })
+    })
+    await clearShopping()
+    for (const item of existing) await saveShopping(item)
+    setShopping(existing)
+    notify('Ingredientes adicionados à lista')
+  }
+
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), recipes, shopping }, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a'); a.href = url; a.download = 'bueno-gusto-backup.json'; a.click(); URL.revokeObjectURL(url)
+  }
+  const importBackup = async (file?: File) => {
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text())
+      if (!Array.isArray(data.recipes) || !Array.isArray(data.shopping)) throw new Error('Arquivo inválido')
+      for (const r of data.recipes as Recipe[]) await saveRecipe(r)
+      await clearShopping()
+      for (const item of data.shopping as ShoppingItem[]) await saveShopping(item)
+      setRecipes(await getRecipes()); setShopping(await getShopping()); notify('Backup restaurado com sucesso')
+    } catch { notify('Não foi possível restaurar esse arquivo') }
+  }
+
+  const addRecipe = async (form: FormData) => {
+    const title = String(form.get('title') || '').trim()
+    if (!title) return
+    const recipe: Recipe = {
+      id: crypto.randomUUID(), title, category: form.get('category') as Recipe['category'],
+      description: String(form.get('description') || ''), image: String(form.get('image') || '') || undefined,
+      prepMinutes: Number(form.get('prep') || 15), cookMinutes: Number(form.get('cook') || 0),
+      servings: Number(form.get('servings') || 4), difficulty: 'Fácil', favorite: false, createdAt: new Date().toISOString(),
+      ingredients: String(form.get('ingredients') || '').split('\n').filter(Boolean).map((line, i) => {
+        const [name, amount, unit] = line.split('|').map(x => x.trim())
+        return { id: String(i), name, amount: Number(amount) || 1, unit: unit || 'unidade' }
+      }),
+      steps: String(form.get('steps') || '').split('\n').filter(Boolean),
+    }
+    await updateRecipe(recipe); setShowForm(false); setPage('Receitas'); notify('Receita salva no seu caderno')
+  }
+
+  const RecipeCard = ({ recipe, featured = false }: { recipe: Recipe; featured?: boolean }) => (
+    <article className={featured ? 'recipe-card featured-card' : 'recipe-card'}>
+      <button className="image-button" onClick={() => { setSelected(recipe); setServings(recipe.servings) }} aria-label={'Abrir ' + recipe.title}>
+        <img src={recipe.image || 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=900&q=80'} alt="" />
+        {featured && <span className="image-tag"><Sparkles size={13} /> Receita da casa</span>}
+      </button>
+      <div className="recipe-card-body">
+        <div className="card-meta"><span>{recipe.category}</span><span><Clock3 size={13} /> {recipe.prepMinutes + recipe.cookMinutes} min</span></div>
+        <div className="card-title-row"><h3>{recipe.title}</h3><button className={'icon-button favorite ' + (recipe.favorite ? 'active' : '')} onClick={() => toggleFavorite(recipe)} aria-label="Favoritar"><Heart size={18} fill={recipe.favorite ? 'currentColor' : 'none'} /></button></div>
+        <p>{recipe.description}</p>
+        <button className="text-link" onClick={() => { setSelected(recipe); setServings(recipe.servings) }}>Ver receita <ArrowRight size={15} /></button>
+      </div>
+    </article>
+  )
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><CookingPot size={22} /></div><div><strong>bueno gusto</strong><small>LA TUA CUCINA, LA TUA STORIA</small></div></div>
+      <div className="sidebar-label">MENU</div>
+      <nav>{nav.map(({ label, icon: Icon }) => <button key={label} className={'nav-item ' + (page === label ? 'selected' : '')} onClick={() => { setPage(label); setSelected(null) }}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{label === 'Lista de compras' && shopping.length > 0 && <i>{shopping.filter(x => !x.checked).length}</i>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="leaf-stamp"><Leaf size={19} /></div><p>Feito para guardar<br />o sabor das boas histórias.</p><span>BUENO GUSTO · 2026</span></div>
+    </aside>
+
+    <main className="main-area">
+      <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><button className="add-button" onClick={() => setShowForm(true)}><Plus size={17} /> Nova receita</button></header>
+      {page === 'Início' && <div className="page-content">
+        <section className="welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> SEU CADERNO, SEU TEMPERO</span><h1>O prazer de cozinhar<br /><em>começa por aqui.</em></h1><p>Suas receitas favoritas, organizadas em um só lugar.</p></div><div className="welcome-art"><div className="art-circle"><ChefHat size={52} strokeWidth={1} /></div><span>feito com<br />carinho</span></div></section>
+        <section className="quick-stats"><div><span>NO SEU CADERNO</span><strong>{recipes.length.toString().padStart(2, '0')}</strong><small>receitas guardadas</small></div><div><span>SEUS FAVORITOS</span><strong>{recipes.filter(r => r.favorite).length.toString().padStart(2, '0')}</strong><small>para repetir sempre</small></div><div><span>NA LISTA</span><strong>{shopping.filter(x => !x.checked).length.toString().padStart(2, '0')}</strong><small>itens para comprar</small></div></section>
+        <section className="section-heading"><div><span className="eyebrow">UM BOM COMEÇO</span><h2>Da sua cozinha</h2></div><button className="text-link" onClick={() => setPage('Receitas')}>Ver todas <ArrowRight size={15} /></button></section>
+        <div className="recipe-grid">{recipes.slice(0, 3).map(r => <RecipeCard key={r.id} recipe={r} featured={r.id === 'pave-classico'} />)}</div>
+        <section className="quote-strip"><span>“</span><p>Cozinhar é transformar ingredientes simples em memórias que ficam.</p><small>BUENO GUSTO</small></section>
+      </div>}
+
+      {(page === 'Receitas' || page === 'Favoritos') && <div className="page-content">
+        <section className="page-intro"><span className="eyebrow">SEU ACERVO PARTICULAR</span><h1>{page === 'Favoritos' ? 'Receitas queridas.' : 'Todas as receitas.'}</h1><p>Um lugar para cada sabor que merece ser lembrado.</p></section>
+        <div className="search-row"><div className="search-box"><Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por receita ou ingrediente..." /></div><span className="result-count">{filtered.length} receitas</span></div>
+        <div className="recipe-grid">{filtered.map(r => <RecipeCard key={r.id} recipe={r} />)}</div>
+        {filtered.length === 0 && <div className="empty-state"><BookOpen size={30} /><h3>Nenhuma receita por aqui</h3><p>Experimente outra busca ou adicione uma nova receita.</p><button className="add-button" onClick={() => setShowForm(true)}><Plus size={16} /> Adicionar receita</button></div>}
+      </div>}
+
+      {page === 'Lista de compras' && <div className="page-content">
+        <section className="page-intro"><span className="eyebrow">DO CADERNO PARA A SACOLA</span><h1>Lista de compras.</h1><p>Os ingredientes que faltam para a próxima delícia.</p></section>
+        <div className="shopping-panel"><div className="shopping-head"><div><h2>Seu mercado</h2><span>{shopping.filter(x => x.checked).length} de {shopping.length} itens separados</span></div><button className="subtle-button" onClick={async () => { await clearShopping(); setShopping([]) }}><Trash2 size={15} /> Limpar lista</button></div>
+          {shopping.length ? shopping.map(item => <label className={'shopping-item ' + (item.checked ? 'checked' : '')} key={item.id}><input type="checkbox" checked={item.checked} onChange={async e => { const next = { ...item, checked: e.target.checked }; await saveShopping(next); setShopping(s => s.map(x => x.id === item.id ? next : x)) }} /><span className="checkmark"><Check size={13} /></span><span className="shopping-name">{item.name}</span><small>{Number(item.amount.toFixed(2))} {item.unit}</small></label>) : <div className="empty-state compact"><ShoppingBasket size={28} /><h3>Sua lista está vazia</h3><p>Abra uma receita e adicione os ingredientes por aqui.</p></div>}
+        </div>
+      </div>}
+
+      {page === 'Configurações' && <div className="page-content">
+        <section className="page-intro"><span className="eyebrow">CUIDE DO SEU CADERNO</span><h1>Seu espaço.</h1><p>Seus dados ficam salvos neste dispositivo. Faça backups para manter suas receitas seguras.</p></section>
+        <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas e lista de compras em um arquivo JSON. Guarde-o em um lugar seguro.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
+        <div className="settings-panel"><div className="settings-icon"><Upload /></div><div><h3>Restaurar um backup</h3><p>Importe um arquivo Bueno Gusto exportado anteriormente.</p><label className="subtle-button upload-label"><Upload size={15} /> Escolher arquivo<input type="file" accept="application/json,.json" onChange={e => importBackup(e.target.files?.[0])} hidden /></label></div></div>
+        <div className="privacy-note"><Leaf size={18} /><span><b>Privacidade em primeiro lugar.</b> Não existe conta ou sincronização em nuvem nesta versão. As receitas ficam armazenadas localmente no navegador.</span></div>
+      </div>}
+    </main>
+
+    <footer className="mobile-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Icon size={19} /><small>{label === 'Lista de compras' ? 'Compras' : label}</small></button>)}</footer>
+
+    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol></div></div></div>}
+
+    {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false) }}><form className="form-modal" action={undefined} onSubmit={e => { e.preventDefault(); addRecipe(new FormData(e.currentTarget)) }}><div className="form-head"><div><span className="eyebrow">NOVO CAPÍTULO</span><h2>Adicionar receita</h2></div><button type="button" className="modal-close" onClick={() => setShowForm(false)}><X /></button></div><label>Nome da receita<input name="title" required placeholder="Ex.: Bolo de cenoura" /></label><label>Categoria<select name="category"><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Descrição<textarea name="description" placeholder="Conte um pouquinho sobre ela..." /></label><label>Link de imagem (opcional)<input name="image" type="url" placeholder="https://..." /></label><div className="form-two"><label>Preparo (min)<input name="prep" type="number" min="0" defaultValue="15" /></label><label>Cozimento (min)<input name="cook" type="number" min="0" defaultValue="0" /></label><label>Porções<input name="servings" type="number" min="1" defaultValue="4" /></label></div><label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea name="ingredients" rows={4} placeholder={'Farinha | 2 | xícaras\nAçúcar | 1 | xícara'} /></label><label>Modo de preparo <small>Uma etapa por linha</small><textarea name="steps" rows={4} placeholder={'Misture os ingredientes secos.\nAdicione os líquidos e mexa.'} /></label><button className="add-button full-button" type="submit"><Plus size={17} /> Salvar receita</button></form></div>}
+    {toast && <div className="toast"><Check size={16} /> {toast}</div>}
+  </div>
+}
+
+export default App
