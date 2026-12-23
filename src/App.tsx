@@ -18,21 +18,26 @@ const nav: { label: Page; icon: typeof Home }[] = [
 function purchaseQuantity(name: string, amount: number, unit: string) {
   const normalized = name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLocaleLowerCase('pt-BR')
   const measure = canonicalUnit(unit).toLocaleLowerCase('pt-BR')
-  const packageRules: { match: RegExp; unit: string; size: number; label: string; plural: string; sourceUnit: string }[] = [
-    { match: /leite condensado/, unit: 'g', size: 395, label: 'lata', plural: 'latas', sourceUnit: 'g' },
-    { match: /creme de leite/, unit: 'g', size: 200, label: 'caixinha', plural: 'caixinhas', sourceUnit: 'g' },
-    { match: /^leite$|leite integral|leite desnatado/, unit: 'ml', size: 1000, label: 'caixa de 1 L', plural: 'caixas de 1 L', sourceUnit: 'ml' },
-    { match: /chocolate/, unit: 'g', size: 150, label: 'barra de 150 g', plural: 'barras de 150 g', sourceUnit: 'g' },
+  let baseAmount = amount
+  let baseUnit = measure
+  if (measure === 'kg') { baseAmount = amount * 1000; baseUnit = 'g' }
+  if (measure === 'l') { baseAmount = amount * 1000; baseUnit = 'ml' }
+
+  const rules: { match: RegExp; unit: string; packageSize: number; singular: string; plural: string }[] = [
+    { match: /leite condensado/, unit: 'g', packageSize: 395, singular: 'lata de leite condensado', plural: 'latas de leite condensado' },
+    { match: /creme de leite/, unit: 'g', packageSize: 200, singular: 'caixinha de creme de leite', plural: 'caixinhas de creme de leite' },
+    { match: /^leite$|leite integral|leite desnatado/, unit: 'ml', packageSize: 1000, singular: 'caixa de leite', plural: 'caixas de leite' },
+    { match: /chocolate/, unit: 'g', packageSize: 150, singular: 'barra de chocolate', plural: 'barras de chocolate' },
+    { match: /biscoito champanhe/, unit: 'un', packageSize: 1, singular: 'pacote de biscoito champanhe', plural: 'pacotes de biscoito champanhe' },
   ]
-  const rule = packageRules.find(item => item.match.test(normalized) && item.sourceUnit === measure)
-  if (!rule || !Number.isFinite(amount) || amount <= 0) return null
-  const count = Math.ceil(amount / rule.size)
-  const packageName = count === 1 ? rule.label : rule.plural
-  return `[${count}] ${packageName}`
+  const rule = rules.find(item => item.match.test(normalized) && item.unit === baseUnit)
+  if (!rule || !Number.isFinite(baseAmount) || baseAmount <= 0) return null
+  const count = Math.ceil(baseAmount / rule.packageSize)
+  return `[${count}] ${count === 1 ? rule.singular : rule.plural}`
 }
 function shoppingQuantityLabel(item: ShoppingItem) {
   const purchase = purchaseQuantity(item.name, item.amount, item.unit)
-  if (purchase) return { main: `${purchase} de ${item.name.toLocaleLowerCase('pt-BR')}`, detail: `${formatMeasurement(item.amount, item.unit)} necessários · embalagem estimada` }
+  if (purchase) return { main: purchase, detail: `${formatMeasurement(item.amount, item.unit)} necessários · embalagem estimada` }
   return { main: item.name, detail: formatMeasurement(item.amount, item.unit) }
 }
 
