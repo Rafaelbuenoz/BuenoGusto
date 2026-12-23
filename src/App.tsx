@@ -16,7 +16,7 @@ const nav: { label: Page; icon: typeof Home }[] = [
 ]
 
 function packageInfo(name: string, amount: number, unit: string) {
-  const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\\s+/g, ' ')
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
   const normalizedName = normalize(name)
   const normalizedUnit = normalize(canonicalUnit(unit))
   let quantity = amount
