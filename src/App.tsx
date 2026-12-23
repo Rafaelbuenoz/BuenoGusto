@@ -44,7 +44,7 @@ function recipeCost(recipe: Recipe, prices: IngredientPrice[]) {
 }
 
 function App() {
-  const [page, setPage] = useState<Page>('Início')
+  const [page, setPage] = useState<Page>(() => { const view = new URLSearchParams(window.location.search).get('view'); return view === 'recipes' ? 'Receitas' : view === 'shopping' ? 'Lista de compras' : 'Início' })
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [shopping, setShopping] = useState<ShoppingItem[]>([])
   const [ingredientPrices, setIngredientPrices] = useState<IngredientPrice[]>([])
@@ -93,15 +93,18 @@ function App() {
     const online = () => setIsOnline(true)
     const offline = () => setIsOnline(false)
     const installAvailable = () => setCanInstall(true)
+    const installComplete = () => setCanInstall(false)
     const updateAvailable = () => setUpdateReady(true)
     window.addEventListener('online', online)
     window.addEventListener('offline', offline)
     window.addEventListener('bg:install-available', installAvailable)
+    window.addEventListener('bg:install-complete', installComplete)
     window.addEventListener('bg:update-ready', updateAvailable)
     return () => {
       window.removeEventListener('online', online)
       window.removeEventListener('offline', offline)
       window.removeEventListener('bg:install-available', installAvailable)
+      window.removeEventListener('bg:install-complete', installComplete)
       window.removeEventListener('bg:update-ready', updateAvailable)
     }
   }, [])
@@ -212,6 +215,8 @@ function App() {
       setRecipes(await getRecipes())
       setShopping(await getShopping())
       setShoppingLists(await getShoppingLists())
+      const restoredLists = await getShoppingLists()
+      if (restoredLists.length) setActiveShoppingList(restoredLists[0].id)
       setSelected(null)
       notify('Backup restaurado com segurança')
     } catch (error) {
@@ -362,7 +367,7 @@ function App() {
       <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><div className="topbar-actions"><button className="ai-launch-button" onClick={() => { setShowAi(true); setAiError(''); setAiDraft(null) }}><Sparkles size={16} /> Criar com IA</button><button className="add-button" onClick={() => { setEditingRecipe(null); setShowForm(true) }}><Plus size={17} /> Nova receita</button></div></header>
       <div className="app-status" role="status">
         {!isOnline && <span className="offline-status"><span/> Você está offline. Suas receitas e listas continuam disponíveis neste dispositivo.</span>}
-        {isOnline && <span className="online-status"><span/> Sincronização local ativa</span>}
+        {isOnline && <span className="online-status"><span/> Dados salvos neste dispositivo</span>}
         <div>{canInstall && <button onClick={installApp}>Instalar aplicativo</button>}{updateReady && <button onClick={applyAppUpdate}>Atualizar Bueno Gusto</button>}</div>
       </div>
       {page === 'Início' && <div className="page-content">
