@@ -5,8 +5,9 @@ Caderno pessoal de receitas, com visual gastronômico premium e arquitetura loca
 ## Stack
 - React + TypeScript + Vite
 - Tailwind CSS v4 (pipeline Vite)
-- IndexedDB para receitas e lista de compras
+- IndexedDB para receitas, listas de compras, preços e histórico
 - PWA com manifest e service worker
+- Vercel Functions para integração de IA no servidor
 
 ## Rodar localmente
 ```bash
@@ -20,29 +21,40 @@ npm run build
 npm run preview
 ```
 
-## Primeira versão
-- Dashboard e navegação responsiva.
-- Receita inicial: pavê de chocolate cremoso.
-- Cadastro manual de receitas.
-- Busca por nome e ingrediente.
-- Favoritos.
-- Ajuste de porções e lista de compras consolidada por ingrediente/unidade.
+## Recursos
+- Dashboard, cadastro, edição, busca e favoritos.
+- Modo cozinha com passos, timer e tela ativa quando suportado.
+- Registro de preparos com fotos, notas e avaliação.
+- Listas de compras múltiplas e consolidação de ingredientes.
+- Gestão de custos e histórico de preços.
+- Assistente de IA para analisar foto de prato, foto de ingredientes, foto de receita e texto.
+- Revisão editável do rascunho da IA antes de salvar.
 - Backup e restauração em JSON.
 - Persistência local via IndexedDB.
 
+## Configuração da IA
+
+A IA usa a OpenAI Responses API por uma função server-side em `/api/ai`. A chave nunca deve ser enviada ao navegador.
+
+1. Crie uma chave de API na plataforma OpenAI.
+2. Na Vercel, abra Project Settings > Environment Variables.
+3. Adicione `OPENAI_API_KEY` com a chave secreta.
+4. Opcionalmente, defina `OPENAI_MODEL` (padrão: `gpt-6.1-terra`).
+5. Faça um novo deploy para disponibilizar a função.
+
+Para desenvolvimento local, use um arquivo `.env.local` com essas variáveis. Não faça commit desse arquivo. A API é cobrada separadamente da assinatura ChatGPT e depende de créditos/faturamento da plataforma OpenAI.
+
+**Segurança:** o endpoint é público nesta versão sem login. Antes de divulgar amplamente, configure proteção contra abuso/limites de requisição na camada da Vercel. O endpoint limita tamanho de texto e imagem, mas esses limites não substituem rate limiting.
+
 ## Dados e privacidade
-Os dados ficam no navegador/dispositivo. Limpar os dados do site pode apagá-los. Exporte backups regularmente. Não há login, sincronização ou envio de dados para servidor nesta versão.
+As receitas e dados pessoais ficam no navegador/dispositivo. A imagem ou texto enviados ao assistente são encaminhados à OpenAI para análise quando o usuário solicita. A chamada usa `store: false`; isso não substitui a política de retenção e tratamento do provedor. Limpar os dados do site pode apagar o caderno. Exporte backups regularmente.
 
 ## Próximas etapas
-1. Testes de build e validação de experiência em dispositivos.
-2. Modo cozinha com passos, timers e tela ativa.
-3. Registro de preparo com fotos, notas e avaliação.
-4. Custos e histórico de preços dos ingredientes.
-5. Importação de receitas por texto e URL.
-6. Integração de IA para leitura de fotos, mediante configuração segura de um serviço externo.
-7. Sincronização opcional futura com Supabase.
+1. Validar build e fluxo real com chave de API configurada.
+2. Refinar importação por URL e extração de receitas externas.
+3. Testes e endurecimento do endpoint público.
+4. Sincronização opcional futura com Supabase.
 
 ## Deploy na Vercel
-Importe este repositório na Vercel e mantenha os comandos padrão:
 - Build Command: `npm run build`
 - Output Directory: `dist`
