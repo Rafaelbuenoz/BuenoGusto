@@ -346,7 +346,16 @@ function App() {
   const RecipeCard = ({ recipe, featured = false }: { recipe: Recipe; featured?: boolean }) => (
     <article className={featured ? 'recipe-card featured-card' : 'recipe-card'}>
       <button className="image-button" onClick={() => { setSelected(recipe); setServings(recipe.servings) }} aria-label={'Abrir ' + recipe.title}>
-        <img src={recipe.image || 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=900&q=80'} alt="" />
+        <img
+          src={recipe.image || 'https://assets.unileversolutions.com/recipes-v2/206185.jpg'}
+          alt={recipe.title}
+          onError={event => {
+            const image = event.currentTarget
+            if (image.dataset.fallbackTried) return
+            image.dataset.fallbackTried = 'true'
+            image.src = 'https://www.receiteria.com.br/wp-content/uploads/pave-de-chocolate-simples-1.jpg'
+          }}
+        />
         {featured && <span className="image-tag"><Sparkles size={13} /> Receita da casa</span>}
       </button>
       <div className="recipe-card-body">
