@@ -39,12 +39,14 @@ export function validateBackupData(value: unknown): BackupData {
     throw new Error('O histórico de preços contém um registro inválido.')
   }
 
-  const lists = shoppingLists.length ? shoppingLists : [{
+  const needsDefaultList = shopping.some(item => !item.listId || !shoppingLists.some(list => list.id === item.listId))
+  const lists = shoppingLists.length ? [...shoppingLists] : [{
     id: 'default-list',
     name: 'Minha lista',
     createdAt: new Date().toISOString(),
     recipeIds: []
   }]
+  if (needsDefaultList && !lists.some(list => list.id === 'default-list')) lists.push({ id: 'default-list', name: 'Minha lista', createdAt: new Date().toISOString(), recipeIds: [] })
   return {
     version: 3,
     exportedAt: typeof value.exportedAt === 'string' ? value.exportedAt : undefined,
