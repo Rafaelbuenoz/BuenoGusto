@@ -1,8 +1,8 @@
-import type { Recipe, ShoppingItem, ShoppingList } from '../types'
+import type { Recipe, ShoppingItem, ShoppingList, IngredientPrice } from '../types'
 import { pavê } from '../data/recipes'
 
 const DB_NAME = 'bueno-gusto'
-const DB_VERSION = 3
+const DB_VERSION = 4
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -14,6 +14,7 @@ function openDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('shopping')) db.createObjectStore('shopping', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' })
       if (!db.objectStoreNames.contains('shoppingLists')) db.createObjectStore('shoppingLists', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('ingredientPrices')) db.createObjectStore('ingredientPrices', { keyPath: 'id' })
       if (event.oldVersion < 3) {
         tx.objectStore('shoppingLists').put({ id: 'default-list', name: 'Minha lista', createdAt: new Date().toISOString(), recipeIds: [] })
         const cursorRequest = tx.objectStore('shopping').openCursor()
@@ -62,3 +63,6 @@ export const deleteShoppingItem = (id: string) => store<undefined>('shopping', '
 export const getShoppingLists = () => store<ShoppingList[]>('shoppingLists', 'readonly', s => s.getAll())
 export const saveShoppingList = (list: ShoppingList) => store<IDBValidKey>('shoppingLists', 'readwrite', s => s.put(list))
 export const deleteShoppingList = (id: string) => store<undefined>('shoppingLists', 'readwrite', s => s.delete(id))
+export const getIngredientPrices = () => store<IngredientPrice[]>('ingredientPrices', 'readonly', s => s.getAll())
+export const saveIngredientPrice = (entry: IngredientPrice) => store<IDBValidKey>('ingredientPrices', 'readwrite', s => s.put(entry))
+export const deleteIngredientPrice = (id: string) => store<undefined>('ingredientPrices', 'readwrite', s => s.delete(id))
