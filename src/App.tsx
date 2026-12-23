@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot } from 'lucide-react'
+import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer } from 'lucide-react'
 import type { Recipe, ShoppingItem } from './types'
 import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping } from './lib/db'
 
@@ -21,6 +21,16 @@ function App() {
   const [categoryFilter, setCategoryFilter] = useState<'Todas' | Recipe['category']>('Todas')
   const [toast, setToast] = useState('')
   const [servings, setServings] = useState(12)
+  const [cookingRecipe, setCookingRecipe] = useState<Recipe | null>(null)
+  const [cookStep, setCookStep] = useState(0)
+  const [checkedIngredients, setCheckedIngredients] = useState<string[]>([])
+  const [timerInput, setTimerInput] = useState(5)
+  const [timerSeconds, setTimerSeconds] = useState(0)
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [showCookFinish, setShowCookFinish] = useState(false)
+  const [cookRating, setCookRating] = useState(5)
+  const [cookNotes, setCookNotes] = useState('')
+  const [cookPhoto, setCookPhoto] = useState<string | undefined>()
 
   useEffect(() => {
     getRecipes().then(setRecipes)
@@ -28,6 +38,48 @@ function App() {
   }, [])
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2600) }
+
+  useEffect(() => {
+    if (!timerRunning) return
+    const id = window.setInterval(() => setTimerSeconds(value => {
+      if (value <= 1) { window.clearInterval(id); setTimerRunning(false); notify('Timer finalizado!'); return 0 }
+      return value - 1
+    }), 1000)
+    return () => window.clearInterval(id)
+  }, [timerRunning])
+
+  useEffect(() => {
+    if (!cookingRecipe) return
+    let lock: { release: () => Promise<void> } | undefined
+    const request = async () => {
+      try {
+        const api = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> } }
+        if (api.wakeLock) lock = await api.wakeLock.request('screen')
+      } catch { /* Wake Lock is optional and browser-controlled. */ }
+    }
+    request()
+    return () => { lock?.release().catch(() => undefined) }
+  }, [cookingRecipe])
+
+  const startCooking = (recipe: Recipe) => {
+    setCookingRecipe(recipe); setCookStep(0); setCheckedIngredients([]); setTimerSeconds(0); setTimerRunning(false)
+    setCookRating(5); setCookNotes(''); setCookPhoto(undefined); setShowCookFinish(false); setSelected(null)
+  }
+  const finishCooking = async () => {
+    if (!cookingRecipe) return
+    const record = { id: crypto.randomUUID(), date: new Date().toISOString(), rating: cookRating, notes: cookNotes.trim(), photo: cookPhoto }
+    const updated = { ...cookingRecipe, cookHistory: [...(cookingRecipe.cookHistory || []), record] }
+    await saveRecipe(updated)
+    setRecipes(await getRecipes())
+    setCookingRecipe(null); setShowCookFinish(false); setTimerRunning(false); setTimerSeconds(0)
+    notify('Preparo registrado no seu caderno!')
+  }
+  const readCookPhoto = (file?: File) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => setCookPhoto(String(reader.result))
+    reader.readAsDataURL(file)
+  }
   const updateRecipe = async (recipe: Recipe) => {
     await saveRecipe(recipe)
     setRecipes(await getRecipes())
@@ -178,9 +230,31 @@ function App() {
 
     <footer className="mobile-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Icon size={19} /><small>{label === 'Lista de compras' ? 'Compras' : label}</small></button>)}</footer>
 
-    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol></div></div></div>}
+    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol></div></div></div>}
 
     {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false) }}><form className="form-modal" action={undefined} onSubmit={e => { e.preventDefault(); addRecipe(new FormData(e.currentTarget)) }}><div className="form-head"><div><span className="eyebrow">NOVO CAPÍTULO</span><h2>{editingRecipe ? 'Editar receita' : 'Adicionar receita'}</h2></div><button type="button" className="modal-close" onClick={() => setShowForm(false)}><X /></button></div><label>Nome da receita<input name="title" required defaultValue={editingRecipe?.title || ''} placeholder="Ex.: Bolo de cenoura" /></label><label>Categoria<select name="category" defaultValue={editingRecipe?.category || 'Doces'}><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Descrição<textarea name="description" defaultValue={editingRecipe?.description || ''} placeholder="Conte um pouquinho sobre ela..." /></label><label>Link de imagem (opcional)<input name="image" type="url" defaultValue={editingRecipe?.image || ''} placeholder="https://..." /></label><div className="form-two"><label>Preparo (min)<input name="prep" type="number" min="0" defaultValue={editingRecipe?.prepMinutes ?? 15} /></label><label>Cozimento (min)<input name="cook" type="number" min="0" defaultValue={editingRecipe?.cookMinutes ?? 0} /></label><label>Porções<input name="servings" type="number" min="1" defaultValue={editingRecipe?.servings ?? 4} /></label></div><label>Dificuldade<select name="difficulty" defaultValue={editingRecipe?.difficulty || 'Fácil'}><option>Fácil</option><option>Médio</option><option>Avançado</option></select></label><label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea name="ingredients" rows={4} defaultValue={editingRecipe?.ingredients.map(i => [i.name, i.amount, i.unit].join(' | ')).join('\n') || ''} placeholder={'Farinha | 2 | xícaras\nAçúcar | 1 | xícara'} /></label><label>Modo de preparo <small>Uma etapa por linha</small><textarea name="steps" rows={4} defaultValue={editingRecipe?.steps.join('\n') || ''} placeholder={'Misture os ingredientes secos.\nAdicione os líquidos e mexa.'} /></label><button className="add-button full-button" type="submit"><Plus size={17} /> {editingRecipe ? 'Salvar alterações' : 'Salvar receita'}</button></form></div>}
+
+    {cookingRecipe && <div className="cooking-screen">
+      <header className="cooking-top"><button className="subtle-button" onClick={() => { setCookingRecipe(null); setTimerRunning(false) }}><ArrowLeft size={16} /> Sair do modo cozinha</button><span><ChefHat size={17} /> BUENO GUSTO · MODO COZINHA</span><small>{cookingRecipe.title}</small></header>
+      <div className="cooking-layout">
+        <section className="cooking-main">
+          <div className="cook-progress"><span>ETAPA {cookStep + 1} DE {cookingRecipe.steps.length}</span><div><i style={{ width: ((cookStep + 1) / cookingRecipe.steps.length * 100) + '%' }} /></div></div>
+          <span className="eyebrow">AGORA É COM VOCÊ</span>
+          <h1>{cookingRecipe.title}</h1>
+          <div className="cook-step-number">{String(cookStep + 1).padStart(2, '0')}</div>
+          <p className="cook-instruction">{cookingRecipe.steps[cookStep]}</p>
+          <div className="cook-navigation"><button className="subtle-button" disabled={cookStep === 0} onClick={() => setCookStep(s => Math.max(0, s - 1))}>Etapa anterior</button>{cookStep < cookingRecipe.steps.length - 1 ? <button className="add-button" onClick={() => setCookStep(s => s + 1)}>Próxima etapa <ArrowRight size={16} /></button> : <button className="add-button" onClick={() => setShowCookFinish(true)}><Check size={16} /> Concluir preparo</button>}</div>
+        </section>
+        <aside className="cooking-side">
+          <div className="cook-panel"><h3><ShoppingBasket size={17} /> Ingredientes</h3><p>Marque conforme for separando.</p>{cookingRecipe.ingredients.map(item => <label className={'cook-ingredient ' + (checkedIngredients.includes(item.id) ? 'done' : '')} key={item.id}><input type="checkbox" checked={checkedIngredients.includes(item.id)} onChange={e => setCheckedIngredients(items => e.target.checked ? [...items, item.id] : items.filter(id => id !== item.id))} /><span className="cook-check"><Check size={13} /></span><span>{item.name}</span><b>{item.amount} {item.unit}</b></label>)}</div>
+          <div className="cook-panel timer-panel"><h3><Timer size={17} /> Temporizador</h3><div className="timer-display">{String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:{String(timerSeconds % 60).padStart(2, '0')}</div><div className="timer-controls"><input aria-label="Minutos do temporizador" type="number" min="1" max="240" value={timerInput} onChange={e => setTimerInput(Math.max(1, Number(e.target.value)))} disabled={timerRunning} /><span>minutos</span><button className="add-button" onClick={() => { if (timerRunning) setTimerRunning(false); else if (timerSeconds > 0) setTimerRunning(true); else { setTimerSeconds(timerInput * 60); setTimerRunning(true) } }}>{timerRunning ? <Pause size={15} /> : <Play size={15} />}{timerRunning ? 'Pausar' : timerSeconds > 0 ? 'Continuar' : 'Iniciar'}</button><button className="timer-reset" onClick={() => { setTimerRunning(false); setTimerSeconds(0) }} aria-label="Zerar temporizador"><RotateCcw size={16} /></button></div></div>
+          <div className="cook-tip"><Leaf size={17} /> Sua tela tentará permanecer ativa enquanto você cozinha, se o navegador permitir.</div>
+        </aside>
+      </div>
+    </div>}
+
+    {showCookFinish && cookingRecipe && <div className="modal-backdrop cook-finish-backdrop"><form className="form-modal cook-finish-modal" onSubmit={e => { e.preventDefault(); finishCooking() }}><div className="form-head"><div><span className="eyebrow">MAIS UMA MEMÓRIA</span><h2>Como ficou?</h2></div><button type="button" className="modal-close" onClick={() => setShowCookFinish(false)}><X /></button></div><p className="finish-subtitle">Registre o resultado de {cookingRecipe.title}. Tudo é opcional, menos sua avaliação.</p><label>Sua avaliação <div className="rating-stars">{[1,2,3,4,5].map(n => <button type="button" key={n} className={n <= cookRating ? 'selected' : ''} onClick={() => setCookRating(n)}>★</button>)}</div></label><label>Foto do prato (opcional)<span className="photo-upload"><Camera size={17} /> {cookPhoto ? 'Foto adicionada' : 'Escolher foto'}<input type="file" accept="image/*" capture="environment" onChange={e => readCookPhoto(e.target.files?.[0])} /></span>{cookPhoto && <img className="cook-photo-preview" src={cookPhoto} alt="Foto do prato preparado" />}</label><label>Notas sobre o preparo<textarea rows={4} value={cookNotes} onChange={e => setCookNotes(e.target.value)} placeholder="O que você mudaria na próxima vez? Ficou do jeito esperado?" /></label><button className="add-button full-button" type="submit"><Check size={16} /> Salvar registro</button></form></div>}
+
     {toast && <div className="toast"><Check size={16} /> {toast}</div>}
   </div>
 }
