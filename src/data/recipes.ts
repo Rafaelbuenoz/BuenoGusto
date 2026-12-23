@@ -5,7 +5,7 @@ export const pavê: Recipe = {
   title: 'Pavê de chocolate cremoso',
   category: 'Doces',
   description: 'Camadas generosas de creme branco, biscoito champanhe e ganache de chocolate. Receita de família, sem pressa e com colherada feliz.',
-  image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=85',
+  image: 'https://www.receiteria.com.br/wp-content/uploads/pave-de-chocolate-facil.jpeg',
   prepMinutes: 35,
   cookMinutes: 15,
   servings: 12,
