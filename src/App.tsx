@@ -144,7 +144,7 @@ function App() {
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><button className="add-button" onClick={() => setShowForm(true)}><Plus size={17} /> Nova receita</button></header>
+      <header className="topbar"><div className="breadcrumb">CADERNO DIGITAL <ChevronRight size={13} /> <b>{page.toUpperCase()}</b></div><button className="add-button" onClick={() => { setEditingRecipe(null); setShowForm(true) }}><Plus size={17} /> Nova receita</button></header>
       {page === 'Início' && <div className="page-content">
         <section className="welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> SEU CADERNO, SEU TEMPERO</span><h1>O prazer de cozinhar<br /><em>começa por aqui.</em></h1><p>Suas receitas favoritas, organizadas em um só lugar.</p></div><div className="welcome-art"><div className="art-circle"><ChefHat size={52} strokeWidth={1} /></div><span>feito com<br />carinho</span></div></section>
         <section className="quick-stats"><div><span>NO SEU CADERNO</span><strong>{recipes.length.toString().padStart(2, '0')}</strong><small>receitas guardadas</small></div><div><span>SEUS FAVORITOS</span><strong>{recipes.filter(r => r.favorite).length.toString().padStart(2, '0')}</strong><small>para repetir sempre</small></div><div><span>NA LISTA</span><strong>{shopping.filter(x => !x.checked).length.toString().padStart(2, '0')}</strong><small>itens para comprar</small></div></section>
