@@ -232,7 +232,7 @@ function App() {
     const ingredientName = String(form.get('ingredientName') || '').trim()
     const quantity = Number(form.get('quantity'))
     const totalPrice = Number(String(form.get('totalPrice') || '').replace(',', '.'))
-    const unit = String(form.get('unit') || '').trim()
+    const unit = canonicalUnit(String(form.get('unit') || '').trim())
     if (!ingredientName || !unit || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(totalPrice) || totalPrice < 0) {
       notify('Confira ingrediente, quantidade e preço'); return
     }
