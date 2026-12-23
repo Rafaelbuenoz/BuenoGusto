@@ -262,3 +262,76 @@ body { font-size: 16px; }
   .ai-upload small { font-size: 9px; }
   .ai-prompt-label, .ai-review-form label { font-size: 12px; }
 }
+
+ 
+/* Refinamento desktop: proporções, respiro e hierarquia */
+@media (min-width: 701px) {
+  :root { font-size: 16px; }
+  .sidebar { width: 248px; padding: 32px 20px 24px; }
+  .brand { padding: 0 7px 42px; gap: 11px; }
+  .brand-mark { width: 40px; height: 40px; }
+  .brand strong { font-size: 22px; }
+  .sidebar-label { font-size: 9px; padding-bottom: 12px; }
+  .nav-item { min-height: 45px; padding: 10px 12px; font-size: 13px; gap: 12px; }
+  .main-area { margin-left: 248px; }
+  .topbar { height: 72px; padding: 0 clamp(30px, 4vw, 64px); }
+  .breadcrumb { font-size: 9px; }
+  .page-content { width: 100%; max-width: 1460px; padding: 42px clamp(30px, 4vw, 64px) 64px; }
+  .welcome { min-height: 238px; padding: 38px 46px; border-radius: 12px; }
+  .welcome h1 { font-size: clamp(37px, 3vw, 47px); margin: 15px 0 10px; }
+  .welcome p { font-size: 13px; }
+  .welcome-art { width: 158px; height: 158px; margin-right: 4%; }
+  .art-circle { width: 112px; height: 112px; }
+  .art-circle svg { width: 44px; height: 44px; }
+  .quick-stats { margin: 22px 0 40px; }
+  .quick-stats>div { padding: 17px 22px; }
+  .quick-stats span { font-size: 8px; }
+  .quick-stats strong { font-size: 29px; }
+  .quick-stats small { font-size: 10px; }
+  .section-heading { margin-bottom: 17px; }
+  .section-heading h2 { font-size: 26px; }
+  .recipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .image-button { height: clamp(150px, 13vw, 190px); }
+  .featured-card .image-button { height: clamp(165px, 14vw, 205px); }
+  .recipe-card-body { padding: 15px 17px 17px; }
+  .card-title-row h3 { font-size: 18px; }
+  .recipe-card-body p { font-size: 11px; min-height: 35px; }
+  .page-intro { margin-bottom: 32px; }
+  .page-intro h1 { font-size: 42px; }
+  .search-box { min-height: 48px; }
+  .search-box input { font-size: 13px; }
+  .category-filters button { min-height: 38px; font-size: 11px; padding: 8px 13px; }
+  .shopping-panel, .settings-panel { max-width: 1000px; padding: 26px 30px; }
+  .shopping-name { font-size: 13px; }
+  .shopping-item { min-height: 50px; }
+  .cost-summary { gap: 14px; }
+  .cost-summary>div { padding: 18px 20px; }
+  .cost-summary span { font-size: 9px; }
+  .cost-summary strong { font-size: 30px; }
+  .cost-entry-panel, .cost-recipe-section, .price-history-section { max-width: 100%; }
+  .cost-recipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cooking-layout { max-width: 1280px; grid-template-columns: minmax(0, 1.45fr) minmax(310px, .85fr); gap: 42px; padding: 46px 42px; }
+  .cooking-main h1 { font-size: 44px; }
+  .cook-instruction { font-size: 25px; }
+  .cook-panel { padding: 22px; }
+  .cook-panel h3 { font-size: 20px; }
+}
+@media (min-width: 1200px) {
+  .page-content { padding-left: 56px; padding-right: 56px; }
+}
+@media (min-width: 1600px) {
+  .page-content { max-width: 1540px; padding-left: 72px; padding-right: 72px; }
+  .recipe-grid { gap: 22px; }
+  .image-button { height: 205px; }
+  .featured-card .image-button { height: 220px; }
+}
+@media (min-width: 701px) and (max-width: 1050px) {
+  .sidebar { width: 220px; }
+  .main-area { margin-left: 220px; }
+  .page-content { padding: 34px 28px 54px; }
+  .welcome { padding: 30px; }
+  .welcome-art { width: 125px; height: 125px; }
+  .art-circle { width: 90px; height: 90px; }
+  .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cost-recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
