@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot } from 'lucide-react'
 import type { Recipe, ShoppingItem } from './types'
-import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping } from './lib/db'
+import { getRecipes, saveRecipe, getShopping, saveShopping, clearShopping } from './lib/db'
 
 type Page = 'Início' | 'Receitas' | 'Lista de compras' | 'Favoritos' | 'Configurações'
 const nav: { label: Page; icon: typeof Home }[] = [
