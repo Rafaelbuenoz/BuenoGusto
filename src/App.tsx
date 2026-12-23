@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot } from 'lucide-react'
 import type { Recipe, ShoppingItem } from './types'
-import { getRecipes, saveRecipe, getShopping, saveShopping, clearShopping } from './lib/db'
+import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, clearShopping } from './lib/db'
 
 type Page = 'Início' | 'Receitas' | 'Lista de compras' | 'Favoritos' | 'Configurações'
 const nav: { label: Page; icon: typeof Home }[] = [
@@ -17,6 +17,8 @@ function App() {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Recipe | null>(null)
   const [showForm, setShowForm] = useState(false)
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
+  const [categoryFilter, setCategoryFilter] = useState<'Todas' | Recipe['category']>('Todas')
   const [toast, setToast] = useState('')
   const [servings, setServings] = useState(12)
 
@@ -31,7 +33,12 @@ function App() {
     setRecipes(await getRecipes())
   }
   const toggleFavorite = (recipe: Recipe) => updateRecipe({ ...recipe, favorite: !recipe.favorite })
-  const filtered = useMemo(() => recipes.filter(r => (page !== 'Favoritos' || r.favorite) && (r.title.toLowerCase().includes(query.toLowerCase()) || r.ingredients.some(i => i.name.toLowerCase().includes(query.toLowerCase())))), [recipes, query, page])
+  const filtered = useMemo(() => recipes
+    .filter(r => page !== 'Favoritos' || r.favorite)
+    .filter(r => categoryFilter === 'Todas' || r.category === categoryFilter)
+    .filter(r => r.title.toLowerCase().includes(query.trim().toLowerCase()) || r.ingredients.some(i => i.name.toLowerCase().includes(query.trim().toLowerCase())))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [recipes, query, page, categoryFilter])
 
   const addIngredients = async (recipe: Recipe) => {
     const existing = [...shopping]
@@ -65,19 +72,52 @@ function App() {
 
   const addRecipe = async (form: FormData) => {
     const title = String(form.get('title') || '').trim()
-    if (!title) return
+    const ingredientsText = String(form.get('ingredients') || '')
+    const stepsText = String(form.get('steps') || '')
+    const ingredients = ingredientsText.split('\n').map(line => line.trim()).filter(Boolean).map((line, i) => {
+      const [nameRaw, amountRaw, unitRaw] = line.split('|').map(x => x.trim())
+      return { id: editingRecipe?.ingredients[i]?.id || crypto.randomUUID(), name: nameRaw || '', amount: Number(amountRaw) || 1, unit: unitRaw || 'unidade' }
+    }).filter(item => item.name)
+    const steps = stepsText.split('\n').map(step => step.trim()).filter(Boolean)
+    if (!title) { notify('Informe o nome da receita'); return }
+    if (!ingredients.length) { notify('Adicione pelo menos um ingrediente'); return }
+    if (!steps.length) { notify('Adicione pelo menos uma etapa de preparo'); return }
+
     const recipe: Recipe = {
-      id: crypto.randomUUID(), title, category: form.get('category') as Recipe['category'],
-      description: String(form.get('description') || ''), image: String(form.get('image') || '') || undefined,
-      prepMinutes: Number(form.get('prep') || 15), cookMinutes: Number(form.get('cook') || 0),
-      servings: Number(form.get('servings') || 4), difficulty: 'Fácil', favorite: false, createdAt: new Date().toISOString(),
-      ingredients: String(form.get('ingredients') || '').split('\n').filter(Boolean).map((line, i) => {
-        const [name, amount, unit] = line.split('|').map(x => x.trim())
-        return { id: String(i), name, amount: Number(amount) || 1, unit: unit || 'unidade' }
-      }),
-      steps: String(form.get('steps') || '').split('\n').filter(Boolean),
+      id: editingRecipe?.id || crypto.randomUUID(),
+      title,
+      category: form.get('category') as Recipe['category'],
+      description: String(form.get('description') || '').trim(),
+      image: String(form.get('image') || '').trim() || undefined,
+      prepMinutes: Math.max(0, Number(form.get('prep') || 0)),
+      cookMinutes: Math.max(0, Number(form.get('cook') || 0)),
+      servings: Math.max(1, Number(form.get('servings') || 1)),
+      difficulty: form.get('difficulty') as Recipe['difficulty'],
+      favorite: editingRecipe?.favorite || false,
+      createdAt: editingRecipe?.createdAt || new Date().toISOString(),
+      ingredients,
+      steps,
     }
-    await updateRecipe(recipe); setShowForm(false); setPage('Receitas'); notify('Receita salva no seu caderno')
+    await updateRecipe(recipe)
+    setShowForm(false)
+    setEditingRecipe(null)
+    setSelected(recipe)
+    setPage('Receitas')
+    notify(editingRecipe ? 'Receita atualizada com sucesso' : 'Receita salva no seu caderno')
+  }
+
+  const startEditing = (recipe: Recipe) => {
+    setEditingRecipe(recipe)
+    setSelected(null)
+    setShowForm(true)
+  }
+
+  const removeRecipe = async (recipe: Recipe) => {
+    if (!window.confirm('Excluir "' + recipe.title + '" permanentemente?')) return
+    await deleteRecipe(recipe.id)
+    setRecipes(await getRecipes())
+    setSelected(null)
+    notify('Receita excluída')
   }
 
   const RecipeCard = ({ recipe, featured = false }: { recipe: Recipe; featured?: boolean }) => (
@@ -116,6 +156,7 @@ function App() {
       {(page === 'Receitas' || page === 'Favoritos') && <div className="page-content">
         <section className="page-intro"><span className="eyebrow">SEU ACERVO PARTICULAR</span><h1>{page === 'Favoritos' ? 'Receitas queridas.' : 'Todas as receitas.'}</h1><p>Um lugar para cada sabor que merece ser lembrado.</p></section>
         <div className="search-row"><div className="search-box"><Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por receita ou ingrediente..." /></div><span className="result-count">{filtered.length} receitas</span></div>
+        <div className="category-filters">{(['Todas', 'Doces', 'Salgados', 'Bebidas'] as const).map(category => <button key={category} className={categoryFilter === category ? 'active' : ''} onClick={() => setCategoryFilter(category)}>{category}<small>{category === 'Todas' ? recipes.filter(r => page !== 'Favoritos' || r.favorite).length : recipes.filter(r => r.category === category && (page !== 'Favoritos' || r.favorite)).length}</small></button>)}</div>
         <div className="recipe-grid">{filtered.map(r => <RecipeCard key={r.id} recipe={r} />)}</div>
         {filtered.length === 0 && <div className="empty-state"><BookOpen size={30} /><h3>Nenhuma receita por aqui</h3><p>Experimente outra busca ou adicione uma nova receita.</p><button className="add-button" onClick={() => setShowForm(true)}><Plus size={16} /> Adicionar receita</button></div>}
       </div>}
@@ -137,9 +178,9 @@ function App() {
 
     <footer className="mobile-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Icon size={19} /><small>{label === 'Lista de compras' ? 'Compras' : label}</small></button>)}</footer>
 
-    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol></div></div></div>}
+    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{Number((i.amount * servings / selected.servings).toFixed(2))} {i.unit}</b></li>)}</ul><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol></div></div></div>}
 
-    {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false) }}><form className="form-modal" action={undefined} onSubmit={e => { e.preventDefault(); addRecipe(new FormData(e.currentTarget)) }}><div className="form-head"><div><span className="eyebrow">NOVO CAPÍTULO</span><h2>Adicionar receita</h2></div><button type="button" className="modal-close" onClick={() => setShowForm(false)}><X /></button></div><label>Nome da receita<input name="title" required placeholder="Ex.: Bolo de cenoura" /></label><label>Categoria<select name="category"><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Descrição<textarea name="description" placeholder="Conte um pouquinho sobre ela..." /></label><label>Link de imagem (opcional)<input name="image" type="url" placeholder="https://..." /></label><div className="form-two"><label>Preparo (min)<input name="prep" type="number" min="0" defaultValue="15" /></label><label>Cozimento (min)<input name="cook" type="number" min="0" defaultValue="0" /></label><label>Porções<input name="servings" type="number" min="1" defaultValue="4" /></label></div><label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea name="ingredients" rows={4} placeholder={'Farinha | 2 | xícaras\nAçúcar | 1 | xícara'} /></label><label>Modo de preparo <small>Uma etapa por linha</small><textarea name="steps" rows={4} placeholder={'Misture os ingredientes secos.\nAdicione os líquidos e mexa.'} /></label><button className="add-button full-button" type="submit"><Plus size={17} /> Salvar receita</button></form></div>}
+    {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false) }}><form className="form-modal" action={undefined} onSubmit={e => { e.preventDefault(); addRecipe(new FormData(e.currentTarget)) }}><div className="form-head"><div><span className="eyebrow">NOVO CAPÍTULO</span><h2>{editingRecipe ? 'Editar receita' : 'Adicionar receita'}</h2></div><button type="button" className="modal-close" onClick={() => setShowForm(false)}><X /></button></div><label>Nome da receita<input name="title" required defaultValue={editingRecipe?.title || ''} placeholder="Ex.: Bolo de cenoura" /></label><label>Categoria<select name="category" defaultValue={editingRecipe?.category || 'Doces'}><option>Doces</option><option>Salgados</option><option>Bebidas</option></select></label><label>Descrição<textarea name="description" defaultValue={editingRecipe?.description || ''} placeholder="Conte um pouquinho sobre ela..." /></label><label>Link de imagem (opcional)<input name="image" type="url" defaultValue={editingRecipe?.image || ''} placeholder="https://..." /></label><div className="form-two"><label>Preparo (min)<input name="prep" type="number" min="0" defaultValue={editingRecipe?.prepMinutes ?? 15} /></label><label>Cozimento (min)<input name="cook" type="number" min="0" defaultValue={editingRecipe?.cookMinutes ?? 0} /></label><label>Porções<input name="servings" type="number" min="1" defaultValue={editingRecipe?.servings ?? 4} /></label></div><label>Dificuldade<select name="difficulty" defaultValue={editingRecipe?.difficulty || 'Fácil'}><option>Fácil</option><option>Médio</option><option>Avançado</option></select></label><label>Ingredientes <small>Um por linha: nome | quantidade | unidade</small><textarea name="ingredients" rows={4} defaultValue={editingRecipe?.ingredients.map(i => [i.name, i.amount, i.unit].join(' | ')).join('\n') || ''} placeholder={'Farinha | 2 | xícaras\nAçúcar | 1 | xícara'} /></label><label>Modo de preparo <small>Uma etapa por linha</small><textarea name="steps" rows={4} defaultValue={editingRecipe?.steps.join('\n') || ''} placeholder={'Misture os ingredientes secos.\nAdicione os líquidos e mexa.'} /></label><button className="add-button full-button" type="submit"><Plus size={17} /> {editingRecipe ? 'Salvar alterações' : 'Salvar receita'}</button></form></div>}
     {toast && <div className="toast"><Check size={16} /> {toast}</div>}
   </div>
 }
