@@ -19,7 +19,8 @@ describe('culinary measurements', () => {
   it('formats common cooking fractions naturally', () => {
     expect(formatQuantity(0.5)).toBe('½')
     expect(formatQuantity(1.5)).toBe('1 ½')
-    expect(formatMeasurement(2, 'colheres de sopa')).toBe('2 colher de sopa')
+    expect(formatMeasurement(2, 'colheres de sopa')).toBe('2 colheres de sopa')
+    expect(formatMeasurement(1500, 'g')).toBe('1,5 kg')
   })
 
   it('scales quantities when servings change', () => {
