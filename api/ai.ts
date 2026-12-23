@@ -1,3 +1,5 @@
+export const config = { api: { bodyParser: { sizeLimit: '5mb' } } }
+
 type AiMode = 'dish' | 'ingredients' | 'recipe-photo' | 'text'
 
 const modeInstructions: Record<AiMode, string> = {
