@@ -83,8 +83,9 @@ async function store<T>(name: string, mode: IDBTransactionMode, action: (objectS
 
 export async function getRecipes(): Promise<Recipe[]> {
   const recipes = await store<Recipe[]>('recipes', 'readonly', s => s.getAll())
-  const oldPaveImage = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=85'
-  const updated = recipes.map(recipe => recipe.id === pavê.id && recipe.image === oldPaveImage ? { ...recipe, image: pavê.image } : recipe)
+  // Keep the canonical photo on the built-in pavê recipe, including older local copies
+  // that may have an empty, broken, or outdated image URL.
+  const updated = recipes.map(recipe => recipe.id === pavê.id && recipe.image !== pavê.image ? { ...recipe, image: pavê.image } : recipe)
   const changed = updated.find((recipe, index) => recipe.image !== recipes[index]?.image)
   if (changed) await store<IDBValidKey>('recipes', 'readwrite', s => s.put(changed))
   return updated
