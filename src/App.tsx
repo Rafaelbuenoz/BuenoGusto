@@ -318,7 +318,7 @@ function App() {
           <form className="cost-form" onSubmit={e => { e.preventDefault(); addIngredientPrice(new FormData(e.currentTarget)); e.currentTarget.reset() }}>
             <label>Ingrediente<input name="ingredientName" list="cost-ingredient-options" required placeholder="Ex.: Chocolate ao leite" /><datalist id="cost-ingredient-options">{Array.from(new Set(recipes.flatMap(recipe => recipe.ingredients.map(item => item.name)))).map(name => <option key={name} value={name} />)}</datalist></label>
             <div className="cost-form-row"><label>Quantidade comprada<input name="quantity" type="number" min="0.001" step="any" required placeholder="Ex.: 1" /></label><label>Unidade<input name="unit" required placeholder="Ex.: kg, g, L, ml, unidade" /></label></div>
-            <div className="cost-form-row"><label>Preço pago (R$)<input name="totalPrice" type="number" min="0" step="0.01" required placeholder="Ex.: 12,90" /></label><label>Data da compra<input name="purchasedAt" type="date" defaultValue={new Date().toISOString().slice(0,10)} /></label></div>
+            <div className="cost-form-row"><label>Preço pago (R$)<input name="totalPrice" type="number" min="0" step="0.01" required placeholder="Ex.: 12.90" /></label><label>Data da compra<input name="purchasedAt" type="date" defaultValue={new Date().toISOString().slice(0,10)} /></label></div>
             <label>Mercado / fornecedor (opcional)<input name="store" placeholder="Ex.: Supermercado do bairro" /></label>
             <button className="add-button" type="submit"><Plus size={16} /> Registrar preço</button>
           </form>
@@ -334,8 +334,8 @@ function App() {
 
       {page === 'Configurações' && <div className="page-content">
         <section className="page-intro"><span className="eyebrow">CUIDE DO SEU CADERNO</span><h1>Seu espaço.</h1><p>Seus dados ficam salvos neste dispositivo. Faça backups para manter suas receitas seguras.</p></section>
-        <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas e lista de compras em um arquivo JSON. Guarde-o em um lugar seguro.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
-        <div className="settings-panel"><div className="settings-icon"><Upload /></div><div><h3>Restaurar um backup</h3><p>Importe um arquivo Bueno Gusto exportado anteriormente.</p><label className="subtle-button upload-label"><Upload size={15} /> Escolher arquivo<input type="file" accept="application/json,.json" onChange={e => importBackup(e.target.files?.[0])} hidden /></label></div></div>
+        <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas, listas de compras e histórico de preços em um arquivo JSON. Guarde-o em um lugar seguro.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
+        <div className="settings-panel"><div className="settings-icon"><Upload /></div><div><h3>Restaurar um backup</h3><p>Restaure receitas, listas de compras e histórico de preços de um backup Bueno Gusto.</p><label className="subtle-button upload-label"><Upload size={15} /> Escolher arquivo<input type="file" accept="application/json,.json" onChange={e => importBackup(e.target.files?.[0])} hidden /></label></div></div>
         <div className="privacy-note"><Leaf size={18} /><span><b>Privacidade em primeiro lugar.</b> Não existe conta ou sincronização em nuvem nesta versão. As receitas ficam armazenadas localmente no navegador.</span></div>
       </div>}
     </main>
