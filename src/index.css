@@ -32,3 +32,233 @@
 
 .app-status{min-height:34px;padding:6px clamp(18px,4vw,54px);display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f7f6f1;border-bottom:1px solid #eeece4;font-size:9px;color:#8b9285}.app-status>div{display:flex;gap:7px}.app-status button{border:1px solid #d7dfd2;background:#edf2e9;color:#36553d;border-radius:4px;padding:6px 10px;font-size:9px;cursor:pointer}.offline-status,.online-status{display:flex;align-items:center;gap:7px}.offline-status>span,.online-status>span{width:7px;height:7px;border-radius:50%;background:#b97850;display:inline-block}.online-status>span{background:#829878}.settings-hint{display:block;margin-top:9px;color:#9a9c91;font-size:9px;line-height:1.5}
 @media(max-width:700px){.app-status{padding:7px 15px;align-items:flex-start;font-size:8px}.app-status>div{flex:none;flex-direction:column}.app-status button{font-size:8px;padding:6px 7px}}
+
+
+/* FASE 8.1 · Escala visual ampliada e leitura confortável */
+:root { font-size: 17px; }
+body { font-size: 16px; }
+.sidebar { padding: 38px 24px 26px; }
+.brand { gap: 14px; padding-bottom: 52px; }
+.brand-mark { width: 46px; height: 46px; }
+.brand strong { font-size: 25px; }
+.sidebar-label { font-size: 11px; }
+.nav-item { min-height: 52px; height: auto; padding: 12px 14px; font-size: 15px; gap: 15px; }
+.nav-item i { font-size: 11px; }
+.sidebar-bottom p { font-size: 17px; }
+.sidebar-bottom span { font-size: 10px; }
+.topbar { min-height: 82px; height: auto; }
+.breadcrumb { font-size: 11px; }
+.add-button { min-height: 46px; padding: 13px 20px; font-size: 14px; }
+.ai-launch-button { min-height: 42px; padding: 11px 15px; font-size: 12px; }
+.app-status { min-height: 40px; font-size: 11px; }
+.app-status button { min-height: 34px; padding: 7px 12px; font-size: 11px; }
+.page-content { max-width: 1360px; padding-top: 58px; }
+.welcome { min-height: 300px; padding: 52px 60px; }
+.welcome h1 { font-size: clamp(40px, 4.2vw, 58px); }
+.welcome p, .page-intro p { font-size: 15px; line-height: 1.65; }
+.eyebrow { font-size: 11px; }
+.quick-stats { margin: 30px 0 54px; }
+.quick-stats>div { padding: 23px 28px; }
+.quick-stats span { font-size: 10px; }
+.quick-stats strong { font-size: 36px; }
+.quick-stats small { font-size: 12px; }
+.section-heading h2 { font-size: 30px; }
+.text-link { font-size: 13px; }
+.recipe-grid { gap: 24px; }
+.image-button { height: 205px; }
+.featured-card .image-button { height: 225px; }
+.image-tag { font-size: 11px; padding: 8px 12px; }
+.recipe-card-body { padding: 19px 20px 21px; }
+.card-meta { font-size: 11px; }
+.card-title-row h3 { font-size: 21px; }
+.icon-button { padding: 7px; }
+.recipe-card-body p { font-size: 13px; line-height: 1.65; min-height: 42px; }
+.quote-strip p { font-size: 19px; }
+.quote-strip small { font-size: 10px; }
+.page-intro h1 { font-size: 49px; }
+.page-intro { margin-bottom: 40px; }
+.search-row { gap: 18px; margin-bottom: 27px; }
+.search-box { min-height: 52px; }
+.search-box input { font-size: 14px; }
+.result-count { font-size: 12px; }
+.category-filters { gap: 10px; }
+.category-filters button { min-height: 42px; padding: 9px 16px; font-size: 12px; }
+.category-filters small { font-size: 10px; }
+.shopping-panel, .settings-panel { padding: 30px 32px; }
+.shopping-head h2 { font-size: 25px; }
+.shopping-head span, .shopping-name { font-size: 14px; }
+.shopping-item { min-height: 54px; padding: 16px 5px; gap: 14px; }
+.checkmark { width: 21px; height: 21px; }
+.shopping-item small { font-size: 12px; }
+.subtle-button { min-height: 40px; padding: 10px 14px; font-size: 12px; }
+.settings-icon { width: 48px; height: 48px; }
+.settings-panel h3 { font-size: 21px; }
+.settings-panel p { font-size: 13px; line-height: 1.7; }
+.privacy-note { font-size: 12px; padding: 16px 19px; }
+.empty-state { padding: 65px 22px; }
+.empty-state h3 { font-size: 24px; }
+.empty-state p { font-size: 14px; }
+.modal-backdrop { padding: 24px; }
+.recipe-modal { width: min(860px, 100%); }
+.form-modal { width: min(680px, 100%); padding: 34px; }
+.modal-image { height: 260px; }
+.modal-content { padding: 32px 40px 40px; }
+.modal-content h2, .form-head h2 { font-size: 36px; }
+.modal-content>p { font-size: 14px; line-height: 1.7; }
+.recipe-facts { font-size: 13px; gap: 26px; }
+.servings-control b, .servings-control strong { font-size: 14px; }
+.servings-control button { width: 34px; height: 34px; }
+.modal-content h3 { font-size: 23px; }
+.ingredient-list li, .steps-list li { font-size: 14px; line-height: 1.75; }
+.form-modal label { font-size: 13px; gap: 8px; }
+.form-modal input, .form-modal textarea, .form-modal select { min-height: 44px; padding: 12px 13px; font-size: 14px; }
+.form-modal textarea { min-height: 100px; }
+.toast { font-size: 14px; padding: 15px 20px; }
+.cooking-top { min-height: 78px; }
+.cooking-top>span { font-size: 14px; }
+.cooking-top small { font-size: 12px; }
+.cooking-layout { max-width: 1320px; gap: 56px; }
+.cook-progress>span { font-size: 11px; }
+.cooking-main h1 { font-size: clamp(40px, 4.2vw, 56px); }
+.cook-step-number { font-size: 72px; }
+.cook-instruction { font-size: clamp(23px, 2.4vw, 31px); line-height: 1.6; }
+.cook-panel { padding: 24px; }
+.cook-panel h3 { font-size: 22px; }
+.cook-panel>p { font-size: 12px; }
+.cook-ingredient { min-height: 48px; font-size: 13px; }
+.cook-ingredient b { font-size: 12px; }
+.timer-display { font-size: 54px; }
+.timer-controls input { min-height: 42px; font-size: 13px; }
+.timer-controls>span, .cook-tip { font-size: 12px; }
+.finish-subtitle { font-size: 13px; line-height: 1.7; }
+.photo-upload { min-height: 44px; font-size: 13px; }
+.cook-history-entry>div { font-size: 12px; }
+.cook-history-entry p { font-size: 13px; }
+.shopping-list-picker { padding: 18px 20px; }
+.shopping-list-picker label { font-size: 12px; }
+.shopping-list-picker select { min-height: 44px; font-size: 13px; }
+.recipe-picker { padding: 22px; }
+.recipe-picker h3 { font-size: 22px; }
+.recipe-picker p { font-size: 12px; }
+.recipe-pick { min-height: 44px; font-size: 13px; }
+.recipe-pick small { font-size: 11px; }
+.cost-summary>div { padding: 21px 23px; }
+.cost-summary span { font-size: 10px; }
+.cost-summary strong { font-size: 34px; }
+.cost-summary small { font-size: 12px; }
+.cost-entry-panel { padding: 28px; }
+.cost-section-heading h2, .cost-section-heading h3 { font-size: 26px; }
+.cost-section-heading p { font-size: 12px; }
+.cost-form label { font-size: 12px; }
+.cost-form input { min-height: 44px; font-size: 13px; }
+.cost-recipe-card { padding: 20px 22px; }
+.cost-recipe-card h3 { font-size: 21px; }
+.cost-recipe-card>strong { font-size: 28px; }
+.cost-recipe-card>small, .cost-recipe-card p { font-size: 11px; }
+.price-history-item b { font-size: 13px; }
+.price-history-item small { font-size: 11px; }
+.price-history-item strong { font-size: 16px; }
+.cost-disclaimer { font-size: 11px; padding: 15px 18px; }
+.ai-modal { width: min(760px, calc(100vw - 36px)); padding: 30px 32px; }
+.ai-modal .form-head h2 { font-size: 32px; }
+.ai-modal .form-head p { font-size: 13px; }
+.ai-mode-grid { gap: 10px; }
+.ai-mode-grid button { padding: 15px; grid-template-columns: 28px 1fr; }
+.ai-mode-grid button b { font-size: 13px; }
+.ai-mode-grid button small { font-size: 11px; }
+.ai-upload { min-height: 68px; padding: 19px; }
+.ai-upload b { font-size: 13px; }
+.ai-upload small { font-size: 11px; }
+.ai-prompt-label, .ai-review-form label { font-size: 13px; }
+.ai-prompt-label textarea, .ai-review-form input, .ai-review-form select, .ai-review-form textarea { min-height: 44px; padding: 12px; font-size: 13px; }
+.ai-privacy-note, .ai-confidence { font-size: 11px; line-height: 1.7; }
+.ai-error { font-size: 12px; padding: 12px 14px; }
+.ai-review-banner { font-size: 12px; padding: 14px; }
+
+@media (max-width: 1050px) {
+  .page-content { padding-inline: 4.5%; }
+  .recipe-grid { gap: 20px; }
+  .image-button { height: 195px; }
+}
+@media (max-width: 700px) {
+  :root { font-size: 16px; }
+  .topbar { min-height: 66px; padding: 9px 15px; gap: 10px; }
+  .breadcrumb { font-size: 9px; letter-spacing: .8px; }
+  .add-button { min-height: 44px; padding: 11px 13px; font-size: 12px; }
+  .ai-launch-button { min-height: 40px; padding: 9px 10px; font-size: 10px; }
+  .app-status { min-height: 38px; padding: 8px 14px; font-size: 9px; }
+  .app-status button { min-height: 32px; font-size: 9px; }
+  .page-content { padding: 27px 17px 48px; }
+  .welcome { min-height: 250px; padding: 29px 22px; }
+  .welcome h1 { font-size: clamp(32px, 8vw, 39px); }
+  .welcome p, .page-intro p { font-size: 13px; }
+  .eyebrow { font-size: 9px; }
+  .quick-stats { margin: 20px 0 38px; }
+  .quick-stats>div { padding: 15px 9px; }
+  .quick-stats span { font-size: 8px; letter-spacing: .5px; }
+  .quick-stats strong { font-size: 26px; }
+  .quick-stats small { font-size: 9px; }
+  .section-heading h2 { font-size: 25px; }
+  .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .image-button, .featured-card .image-button { height: 132px; }
+  .recipe-card-body { padding: 12px; }
+  .card-meta { font-size: 9px; gap: 4px; }
+  .card-title-row { align-items:flex-start; }
+  .card-title-row h3 { font-size: 16px; line-height: 1.3; }
+  .recipe-card-body p { font-size: 11px; line-height: 1.5; min-height: 34px; }
+  .image-tag { top: 8px; left: 8px; font-size: 8px; padding: 5px 7px; }
+  .quote-strip { margin-top: 32px; }
+  .quote-strip p { font-size: 14px; }
+  .page-intro { margin-bottom: 27px; }
+  .page-intro h1 { font-size: 36px; }
+  .search-box { min-height: 46px; }
+  .search-box input { font-size: 13px; }
+  .category-filters button { min-height: 38px; font-size: 10px; padding: 8px 11px; }
+  .shopping-panel, .settings-panel { padding: 19px 16px; }
+  .shopping-head h2 { font-size: 20px; }
+  .shopping-head span, .shopping-name { font-size: 12px; }
+  .shopping-item { min-height: 48px; padding: 13px 3px; }
+  .shopping-item small { font-size: 10px; }
+  .settings-panel h3 { font-size: 19px; }
+  .settings-panel p { font-size: 12px; }
+  .modal-content { padding: 22px 19px 28px; }
+  .modal-content h2, .form-head h2 { font-size: 28px; }
+  .modal-content>p { font-size: 13px; }
+  .modal-content h3 { font-size: 20px; }
+  .ingredient-list li, .steps-list li { font-size: 12px; }
+  .form-modal { padding: 23px 18px; }
+  .form-modal label { font-size: 12px; }
+  .form-modal input, .form-modal textarea, .form-modal select { font-size: 13px; }
+  .mobile-nav { height: 72px; }
+  .mobile-nav small { font-size: 9px; }
+  .cooking-layout { padding: 27px 17px 42px; gap: 24px; }
+  .cooking-main h1 { font-size: 36px; }
+  .cook-step-number { font-size: 60px; }
+  .cook-instruction { font-size: 22px; line-height: 1.55; }
+  .cook-panel { padding: 19px 16px; }
+  .cook-panel h3 { font-size: 20px; }
+  .cook-ingredient { min-height: 45px; font-size: 12px; }
+  .timer-display { font-size: 46px; }
+  .cook-tip { font-size: 11px; }
+  .cost-summary { gap: 7px; }
+  .cost-summary>div { padding: 13px 9px; }
+  .cost-summary span { font-size: 7px; }
+  .cost-summary strong { font-size: 22px; }
+  .cost-summary small { font-size: 8px; }
+  .cost-entry-panel { padding: 18px 15px; }
+  .cost-section-heading h2, .cost-section-heading h3 { font-size: 21px; }
+  .cost-form label { font-size: 11px; }
+  .cost-form input { min-height: 42px; font-size: 12px; }
+  .cost-recipe-grid { grid-template-columns: 1fr; }
+  .cost-recipe-card h3 { font-size: 19px; }
+  .cost-recipe-card>strong { font-size: 25px; }
+  .ai-modal { padding: 20px 16px; }
+  .ai-modal .form-head h2 { font-size: 26px; }
+  .ai-mode-grid button { padding: 10px; }
+  .ai-mode-grid button b { font-size: 11px; }
+  .ai-mode-grid button small { font-size: 9px; }
+  .ai-upload { min-height: 58px; padding: 13px; }
+  .ai-upload b { font-size: 11px; }
+  .ai-upload small { font-size: 9px; }
+  .ai-prompt-label, .ai-review-form label { font-size: 12px; }
+}
