@@ -694,3 +694,56 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
 .purchase-stepper span{font-size:10px;color:#778275}
 .shopping-item.checked .purchase-stepper{opacity:.55}
 @media(max-width:700px){.shopping-item{grid-template-columns:minmax(0,1fr) auto;gap:8px}.shopping-item-check{grid-column:1/-1}.shopping-quantity{grid-column:1;grid-row:2}.purchase-stepper{grid-column:2;grid-row:2}}
+
+
+/* Quantity of commercial packages is independent from the recipe's measurement text. */
+.recipe-ingredient-list li.recipe-ingredient-packaged {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 8px;
+}
+.recipe-ingredient-name { min-width: 0; }
+.recipe-ingredient-measure { white-space: nowrap; }
+.recipe-package-control {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line, rgba(70, 80, 60, .16));
+  border-radius: 12px;
+  background: rgba(112, 128, 76, .06);
+}
+.recipe-package-control > small {
+  color: var(--muted, #777);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.recipe-package-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.recipe-package-stepper button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line, rgba(70, 80, 60, .2));
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--ink, #263322);
+  font-size: 18px;
+  cursor: pointer;
+}
+.recipe-package-stepper button:disabled { opacity: .35; cursor: not-allowed; }
+.recipe-package-stepper strong { min-width: 16px; text-align: center; font-size: 14px; }
+.recipe-package-stepper span { color: var(--muted, #777); font-size: 12px; }
+@media (max-width: 520px) {
+  .recipe-package-control { align-items: flex-start; flex-direction: column; }
+  .recipe-package-stepper { align-self: flex-end; }
+}
