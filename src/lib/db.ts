@@ -85,9 +85,12 @@ export async function getRecipes(): Promise<Recipe[]> {
   const recipes = await store<Recipe[]>('recipes', 'readonly', s => s.getAll())
   // Keep the canonical photo on the built-in pavê recipe, including older local copies
   // that may have an empty, broken, or outdated image URL.
-  const updated = recipes.map(recipe => recipe.id === pavê.id && recipe.image !== pavê.image ? { ...recipe, image: pavê.image } : recipe)
-  const changed = updated.find((recipe, index) => recipe.image !== recipes[index]?.image)
-  if (changed) await store<IDBValidKey>('recipes', 'readwrite', s => s.put(changed))
+  const updated = recipes.map(recipe => {
+    const isBuiltInPave = recipe.id === pavê.id || recipe.title.trim().toLocaleLowerCase('pt-BR') === pavê.title.toLocaleLowerCase('pt-BR')
+    return isBuiltInPave && recipe.image !== pavê.image ? { ...recipe, image: pavê.image } : recipe
+  })
+  const changed = updated.filter((recipe, index) => recipe.image !== recipes[index]?.image)
+  for (const recipe of changed) await store<IDBValidKey>('recipes', 'readwrite', s => s.put(recipe))
   return updated
 }
 export const saveRecipe = (recipe: Recipe) => store<IDBValidKey>('recipes', 'readwrite', s => s.put(recipe))
