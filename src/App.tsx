@@ -19,7 +19,7 @@ function normalizeCostName(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
 }
 function costUnitInfo(value: string) {
-  const unit = normalizeCostName(value)
+  const unit = normalizeCostName(canonicalUnit(value))
   const units: Record<string, { dimension: string; factor: number }> = {
     g: { dimension: 'mass', factor: 1 }, gr: { dimension: 'mass', factor: 1 }, grama: { dimension: 'mass', factor: 1 }, gramas: { dimension: 'mass', factor: 1 },
     kg: { dimension: 'mass', factor: 1000 }, quilo: { dimension: 'mass', factor: 1000 }, quilos: { dimension: 'mass', factor: 1000 }, mg: { dimension: 'mass', factor: 0.001 },
