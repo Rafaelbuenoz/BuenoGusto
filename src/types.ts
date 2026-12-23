@@ -18,3 +18,4 @@ export type Recipe = {
 }
 export type ShoppingList = { id: string; name: string; createdAt: string; recipeIds: string[] }
 export type ShoppingItem = { id: string; listId?: string; name: string; amount: number; unit: string; checked: boolean }
+export type IngredientPrice = { id: string; ingredientName: string; quantity: number; unit: string; totalPrice: number; store: string; purchasedAt: string }
