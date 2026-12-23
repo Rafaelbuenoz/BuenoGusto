@@ -15,32 +15,40 @@ const nav: { label: Page; icon: typeof Home }[] = [
   { label: 'Configurações', icon: Settings },
 ]
 
-function purchaseQuantity(name: string, amount: number, unit: string) {
-  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
+function packageInfo(name: string, amount: number, unit: string) {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\\s+/g, ' ')
   const normalizedName = normalize(name)
   const normalizedUnit = normalize(canonicalUnit(unit))
   let quantity = amount
   let dimensionUnit = normalizedUnit
   if (normalizedUnit === 'kg') { quantity *= 1000; dimensionUnit = 'g' }
   if (normalizedUnit === 'l') { quantity *= 1000; dimensionUnit = 'ml' }
-
   const rules = [
-    { match: /leite condensado/, unit: 'g', size: 395, singular: 'lata de leite condensado', plural: 'latas de leite condensado' },
-    { match: /creme de leite/, unit: 'g', size: 200, singular: 'caixinha de creme de leite', plural: 'caixinhas de creme de leite' },
-    { match: /^(leite|leite integral|leite desnatado)$/, unit: 'ml', size: 1000, singular: 'caixa de leite', plural: 'caixas de leite' },
-    { match: /chocolate/, unit: 'g', size: 150, singular: 'barra de chocolate', plural: 'barras de chocolate' },
-    { match: /biscoito champanhe/, unit: 'pacote', size: 1, singular: 'pacote de biscoito champanhe', plural: 'pacotes de biscoito champanhe' },
+    { match: /leite condensado/, unit: 'g', size: 395, label: 'lata' },
+    { match: /creme de leite/, unit: 'g', size: 200, label: 'caixinha' },
+    { match: /^leite$/, unit: 'ml', size: 1000, label: 'caixa' },
+    { match: /chocolate/, unit: 'g', size: 150, label: 'barra' },
+    { match: /biscoito champanhe/, unit: 'pacote', size: 1, label: 'pacote' },
   ]
   const rule = rules.find(candidate => candidate.match.test(normalizedName) && candidate.unit === dimensionUnit)
-  if (!rule || !Number.isFinite(quantity) || quantity <= 0) return null
-  const count = Math.ceil(quantity / rule.size)
-  return `[${count}] ${count === 1 ? rule.singular : rule.plural}`
+  return rule ? { size: rule.size, label: rule.label } : null
+}
+function initialPurchaseCount(item: Pick<ShoppingItem, 'name' | 'amount' | 'unit'>) {
+  const pack = packageInfo(item.name, item.amount, item.unit)
+  if (pack) {
+    const normalizedUnit = canonicalUnit(item.unit)
+    const quantity = normalizedUnit === 'kg' ? item.amount * 1000 : normalizedUnit === 'l' ? item.amount * 1000 : item.amount
+    return Math.max(1, Math.ceil(quantity / pack.size))
+  }
+  return Math.max(1, Math.ceil(item.amount))
 }
 function shoppingQuantityLabel(item: ShoppingItem) {
-  const purchase = purchaseQuantity(item.name, item.amount, item.unit)
-  return purchase
-    ? { main: purchase, detail: `${formatMeasurement(item.amount, item.unit)} usados na receita` }
-    : { main: item.name, detail: formatMeasurement(item.amount, item.unit) }
+  return { main: item.name, detail: formatMeasurement(item.amount, item.unit) }
+}
+function purchaseUnitLabel(item: ShoppingItem) {
+  const pack = packageInfo(item.name, item.amount, item.unit)
+  if (pack) return pack.label
+  return canonicalUnit(item.unit)
 }
 
 function normalizeCostName(value: string) {
@@ -204,8 +212,12 @@ function App() {
     sourceRecipes.forEach(recipe => recipe.ingredients.forEach(ingredient => {
       const amount = scaleIngredientAmount(ingredient.amount, recipe.servings, scaleToSelectedServings ? servings : recipe.servings)
       const found = existing.find(item => (item.listId || 'default-list') === targetList && normalize(item.name) === normalize(ingredient.name) && normalize(item.unit) === normalize(ingredient.unit))
-      if (found) { found.amount += amount; found.checked = false }
-      else existing.push({ id: crypto.randomUUID(), listId: targetList, name: ingredient.name, amount, unit: ingredient.unit, checked: false })
+      if (found) { found.amount += amount; found.purchaseCount = initialPurchaseCount(found); found.checked = false }
+      else {
+        const newItem: ShoppingItem = { id: crypto.randomUUID(), listId: targetList, name: ingredient.name, amount, unit: ingredient.unit, checked: false }
+        newItem.purchaseCount = initialPurchaseCount(newItem)
+        existing.push(newItem)
+      }
     }))
     for (const item of existing) await saveShopping(item)
     const list = shoppingLists.find(item => item.id === targetList)
@@ -214,6 +226,13 @@ function App() {
     notify(sourceRecipes.length > 1 ? 'Ingredientes consolidados na lista!' : 'Ingredientes adicionados à lista')
   }
   const addIngredients = async (recipe: Recipe) => addRecipesToShopping([recipe], true)
+  const changePurchaseCount = async (item: ShoppingItem, delta: number) => {
+    const current = item.purchaseCount ?? initialPurchaseCount(item)
+    const next = Math.max(1, current + delta)
+    const updated = { ...item, purchaseCount: next }
+    await saveShopping(updated)
+    setShopping(items => items.map(entry => entry.id === item.id ? updated : entry))
+  }
   const createShoppingList = async () => {
     const name = window.prompt('Nome da nova lista:')
     if (!name?.trim()) return
@@ -433,7 +452,7 @@ function App() {
           <section className="recipe-picker"><div><h3>Adicionar receitas</h3><p>Selecione uma ou mais receitas. Ingredientes iguais e com a mesma unidade serão somados.</p></div><div className="recipe-picker-grid">{recipes.map(recipe => <label key={recipe.id} className="recipe-pick"><input type="checkbox" checked={selectedShoppingRecipes.includes(recipe.id)} onChange={e => setSelectedShoppingRecipes(ids => e.target.checked ? [...ids, recipe.id] : ids.filter(id => id !== recipe.id))} /><span>{recipe.title}</span><small>{recipe.ingredients.length} ingredientes</small></label>)}</div><button className="add-button" disabled={!selectedShoppingRecipes.length} onClick={() => addRecipesToShopping(recipes.filter(recipe => selectedShoppingRecipes.includes(recipe.id)))}><ShoppingBasket size={16} /> Adicionar selecionadas ({selectedShoppingRecipes.length})</button></section>
         </div>
         <div className="shopping-panel"><div className="shopping-head"><div><h2>{shoppingLists.find(list => list.id === activeShoppingList)?.name || 'Sua lista'}</h2><span>{shopping.filter(x => (x.listId || 'default-list') === activeShoppingList && x.checked).length} de {shopping.filter(x => (x.listId || 'default-list') === activeShoppingList).length} itens comprados</span></div><button className="subtle-button" onClick={async () => { const target = shopping.filter(x => (x.listId || 'default-list') === activeShoppingList); for (const item of target) await deleteShoppingItem(item.id); setShopping(s => s.filter(x => (x.listId || 'default-list') !== activeShoppingList)); notify('Lista limpa') }}><Trash2 size={15} /> Limpar lista</button></div>
-          {shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).length ? shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).map(item => <label className={'shopping-item ' + (item.checked ? 'checked' : '')} key={item.id}><input type="checkbox" checked={item.checked} onChange={async e => { const next = { ...item, checked: e.target.checked }; await saveShopping(next); setShopping(s => s.map(x => x.id === item.id ? next : x)) }} /><span className="checkmark"><Check size={13} /></span><span className="shopping-name">{shoppingQuantityLabel(item).main}</span><small className="shopping-quantity">{shoppingQuantityLabel(item).detail && <span>{shoppingQuantityLabel(item).detail}</span>}</small></label>) : <div className="empty-state compact"><ShoppingBasket size={28} /><h3>Sua lista está vazia</h3><p>Selecione receitas acima para montar sua lista.</p></div>}
+          {shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).length ? shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).map(item => <div className={'shopping-item ' + (item.checked ? 'checked' : '')} key={item.id}><label className="shopping-item-check"><input type="checkbox" checked={item.checked} onChange={async e => { const next = { ...item, checked: e.target.checked }; await saveShopping(next); setShopping(s => s.map(x => x.id === item.id ? next : x)) }} /><span className="checkmark"><Check size={13} /></span><span className="shopping-name">{shoppingQuantityLabel(item).main}</span></label><small className="shopping-quantity">{shoppingQuantityLabel(item).detail}</small><div className="purchase-stepper"><button type="button" aria-label={'Diminuir ' + item.name} disabled={(item.purchaseCount ?? initialPurchaseCount(item)) <= 1} onClick={() => changePurchaseCount(item, -1)}>−</button><strong>{item.purchaseCount ?? initialPurchaseCount(item)}</strong><span>{purchaseUnitLabel(item)}{(item.purchaseCount ?? initialPurchaseCount(item)) > 1 ? 's' : ''}</span><button type="button" aria-label={'Aumentar ' + item.name} onClick={() => changePurchaseCount(item, 1)}>+</button></div></div>) : <div className="empty-state compact"><ShoppingBasket size={28} /><h3>Sua lista está vazia</h3><p>Selecione receitas acima para montar sua lista.</p></div>}
         </div>
       </div>}
 
