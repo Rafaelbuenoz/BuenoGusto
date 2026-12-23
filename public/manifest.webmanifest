@@ -1,0 +1,12 @@
+{
+  "name": "Bueno Gusto",
+  "short_name": "Bueno Gusto",
+  "description": "Suas receitas, suas histórias.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f6f1",
+  "theme_color": "#173b2d",
+  "icons": []
+}
