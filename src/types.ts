@@ -1,4 +1,4 @@
-export type Ingredient = { id: string; name: string; amount: number; unit: string }
+export type Ingredient = { id: string; name: string; amount: number; unit: string; purchaseCount?: number }
 export type CookRecord = { id: string; date: string; rating: number; notes: string; photo?: string }
 export type Recipe = {
   id: string
