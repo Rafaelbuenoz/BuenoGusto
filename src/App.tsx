@@ -211,11 +211,14 @@ function App() {
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
     sourceRecipes.forEach(recipe => recipe.ingredients.forEach(ingredient => {
       const amount = scaleIngredientAmount(ingredient.amount, recipe.servings, scaleToSelectedServings ? servings : recipe.servings)
+      const newItemBase = { name: ingredient.name, amount, unit: ingredient.unit }
+      const packageCount = ingredient.purchaseCount !== undefined
+        ? Math.max(1, Math.ceil(ingredient.purchaseCount * (scaleToSelectedServings ? servings / recipe.servings : 1)))
+        : initialPurchaseCount(newItemBase)
       const found = existing.find(item => (item.listId || 'default-list') === targetList && normalize(item.name) === normalize(ingredient.name) && normalize(item.unit) === normalize(ingredient.unit))
-      if (found) { found.amount += amount; found.purchaseCount = initialPurchaseCount(found); found.checked = false }
+      if (found) { found.amount += amount; found.purchaseCount = (found.purchaseCount ?? initialPurchaseCount(found)) + packageCount; found.checked = false }
       else {
-        const newItem: ShoppingItem = { id: crypto.randomUUID(), listId: targetList, name: ingredient.name, amount, unit: ingredient.unit, checked: false }
-        newItem.purchaseCount = initialPurchaseCount(newItem)
+        const newItem: ShoppingItem = { id: crypto.randomUUID(), listId: targetList, ...newItemBase, checked: false, purchaseCount: packageCount }
         existing.push(newItem)
       }
     }))
@@ -494,7 +497,29 @@ function App() {
 
     <footer className="mobile-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Icon size={19} /><small>{label === 'Lista de compras' ? 'Compras' : label}</small></button>)}</footer>
 
-    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list">{selected.ingredients.map(i => <li key={i.id}><span>{i.name}</span><b>{formatMeasurement(scaleIngredientAmount(i.amount, selected.servings, servings), i.unit)}</b></li>)}</ul><section className="recipe-cost-inline"><div className="cost-section-heading"><div><span className="eyebrow">CUSTO ESTIMADO</span><h3>Quanto custa esta receita?</h3></div><button className="text-link" onClick={() => { setSelected(null); setPage('Custos') }}>Gerenciar preços <ArrowRight size={14} /></button></div>{(() => { const cost = recipeCost(selected, ingredientPrices); return <><div className="recipe-cost-values"><strong>{cost.known ? formatMoney(cost.total * servings / selected.servings) : 'Ainda sem dados'}</strong><span>{cost.known ? formatMoney(cost.total / selected.servings) + ' por porção' : 'Registre os preços dos ingredientes na área Custos.'}</span></div><small>{cost.known} de {cost.totalIngredients} ingredientes precificados</small></> })()}</section><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol>{selected.cookHistory?.length ? <section className="cook-history"><h3>Histórico de preparos</h3>{[...selected.cookHistory].reverse().map(record => <article className="cook-history-entry" key={record.id}><div><b>{new Date(record.date).toLocaleDateString('pt-BR')}</b><span>{'★'.repeat(record.rating)}{'☆'.repeat(5 - record.rating)}</span></div>{record.photo && <img src={record.photo} alt="Prato preparado" />}{record.notes && <p>{record.notes}</p>}</article>)}</section> : null}</div></div></div>}
+    {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list recipe-ingredient-list">{selected.ingredients.map(i => {
+  const packageAvailable = packageInfo(i.name, i.amount, i.unit) !== null
+  const packageCount = i.purchaseCount ?? initialPurchaseCount(i)
+  return <li key={i.id} className={packageAvailable ? 'recipe-ingredient-packaged' : ''}>
+    <span className="recipe-ingredient-name">{i.name}</span>
+    <b className="recipe-ingredient-measure">{formatMeasurement(scaleIngredientAmount(i.amount, selected.servings, servings), i.unit)}</b>
+    {packageAvailable && <div className="recipe-package-control" aria-label={'Quantidade de embalagens para ' + i.name}>
+      <small>Embalagens para a receita</small>
+      <div className="recipe-package-stepper">
+        <button type="button" aria-label={'Diminuir embalagens de ' + i.name} disabled={packageCount <= 1} onClick={async () => {
+          const updated = { ...selected, ingredients: selected.ingredients.map(item => item.id === i.id ? { ...item, purchaseCount: Math.max(1, packageCount - 1) } : item) }
+          setSelected(updated); await updateRecipe(updated)
+        }}>−</button>
+        <strong>{packageCount}</strong>
+        <span>{packageInfo(i.name, i.amount, i.unit)?.label}{packageCount > 1 ? 's' : ''}</span>
+        <button type="button" aria-label={'Aumentar embalagens de ' + i.name} onClick={async () => {
+          const updated = { ...selected, ingredients: selected.ingredients.map(item => item.id === i.id ? { ...item, purchaseCount: packageCount + 1 } : item) }
+          setSelected(updated); await updateRecipe(updated)
+        }}>+</button>
+      </div>
+    </div>}
+  </li>
+})}</ul><section className="recipe-cost-inline"><div className="cost-section-heading"><div><span className="eyebrow">CUSTO ESTIMADO</span><h3>Quanto custa esta receita?</h3></div><button className="text-link" onClick={() => { setSelected(null); setPage('Custos') }}>Gerenciar preços <ArrowRight size={14} /></button></div>{(() => { const cost = recipeCost(selected, ingredientPrices); return <><div className="recipe-cost-values"><strong>{cost.known ? formatMoney(cost.total * servings / selected.servings) : 'Ainda sem dados'}</strong><span>{cost.known ? formatMoney(cost.total / selected.servings) + ' por porção' : 'Registre os preços dos ingredientes na área Custos.'}</span></div><small>{cost.known} de {cost.totalIngredients} ingredientes precificados</small></> })()}</section><h3>Modo de preparo</h3><ol className="steps-list">{selected.steps.map((s, i) => <li key={i}><span>{String(i + 1).padStart(2, '0')}</span>{s}</li>)}</ol>{selected.cookHistory?.length ? <section className="cook-history"><h3>Histórico de preparos</h3>{[...selected.cookHistory].reverse().map(record => <article className="cook-history-entry" key={record.id}><div><b>{new Date(record.date).toLocaleDateString('pt-BR')}</b><span>{'★'.repeat(record.rating)}{'☆'.repeat(5 - record.rating)}</span></div>{record.photo && <img src={record.photo} alt="Prato preparado" />}{record.notes && <p>{record.notes}</p>}</article>)}</section> : null}</div></div></div>}
 
 
     {showAi && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !aiBusy) setShowAi(false) }}><section className="ai-modal">
