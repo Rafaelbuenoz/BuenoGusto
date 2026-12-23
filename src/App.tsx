@@ -18,16 +18,16 @@ const nav: { label: Page; icon: typeof Home }[] = [
 function purchaseQuantity(name: string, amount: number, unit: string) {
   const normalized = name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLocaleLowerCase('pt-BR')
   const measure = canonicalUnit(unit).toLocaleLowerCase('pt-BR')
-  const packageRules: { match: RegExp; unit: string; size: number; label: string; sourceUnit: string }[] = [
-    { match: /leite condensado/, unit: 'g', size: 395, label: 'lata', sourceUnit: 'g' },
-    { match: /creme de leite/, unit: 'g', size: 200, label: 'caixinha', sourceUnit: 'g' },
-    { match: /^leite$|leite integral|leite desnatado/, unit: 'ml', size: 1000, label: 'caixa de 1 L', sourceUnit: 'ml' },
-    { match: /chocolate/, unit: 'g', size: 150, label: 'barra de 150 g', sourceUnit: 'g' },
+  const packageRules: { match: RegExp; unit: string; size: number; label: string; plural: string; sourceUnit: string }[] = [
+    { match: /leite condensado/, unit: 'g', size: 395, label: 'lata', plural: 'latas', sourceUnit: 'g' },
+    { match: /creme de leite/, unit: 'g', size: 200, label: 'caixinha', plural: 'caixinhas', sourceUnit: 'g' },
+    { match: /^leite$|leite integral|leite desnatado/, unit: 'ml', size: 1000, label: 'caixa de 1 L', plural: 'caixas de 1 L', sourceUnit: 'ml' },
+    { match: /chocolate/, unit: 'g', size: 150, label: 'barra de 150 g', plural: 'barras de 150 g', sourceUnit: 'g' },
   ]
   const rule = packageRules.find(item => item.match.test(normalized) && item.sourceUnit === measure)
   if (!rule || !Number.isFinite(amount) || amount <= 0) return null
   const count = Math.ceil(amount / rule.size)
-  return `${count} ${rule.label}${count > 1 && !rule.label.startsWith('caixa de') && !rule.label.startsWith('barra de') ? 's' : count > 1 && rule.label.startsWith('barra de') ? 's' : ''}`
+  return `${count} ${count === 1 ? rule.label : rule.plural}`
 }
 function shoppingQuantityLabel(item: ShoppingItem) {
   const purchase = purchaseQuantity(item.name, item.amount, item.unit)
