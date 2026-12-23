@@ -103,7 +103,7 @@ function App() {
     sourceRecipes.forEach(recipe => recipe.ingredients.forEach(ingredient => {
       const amount = ingredient.amount * (scaleToSelectedServings ? servings / recipe.servings : 1)
       const found = existing.find(item => (item.listId || 'default-list') === targetList && normalize(item.name) === normalize(ingredient.name) && normalize(item.unit) === normalize(ingredient.unit))
-      if (found) found.amount += amount
+      if (found) { found.amount += amount; found.checked = false }
       else existing.push({ id: crypto.randomUUID(), listId: targetList, name: ingredient.name, amount, unit: ingredient.unit, checked: false })
     }))
     for (const item of existing) await saveShopping(item)
