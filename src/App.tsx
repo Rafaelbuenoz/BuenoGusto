@@ -28,7 +28,7 @@ function purchaseQuantity(name: string, amount: number, unit: string) {
     { match: /creme de leite/, unit: 'g', packageSize: 200, singular: 'caixinha de creme de leite', plural: 'caixinhas de creme de leite' },
     { match: /^leite$|leite integral|leite desnatado/, unit: 'ml', packageSize: 1000, singular: 'caixa de leite', plural: 'caixas de leite' },
     { match: /chocolate/, unit: 'g', packageSize: 150, singular: 'barra de chocolate', plural: 'barras de chocolate' },
-    { match: /biscoito champanhe/, unit: 'un', packageSize: 1, singular: 'pacote de biscoito champanhe', plural: 'pacotes de biscoito champanhe' },
+    { match: /biscoito champanhe/, unit: 'pacote', packageSize: 1, singular: 'pacote de biscoito champanhe', plural: 'pacotes de biscoito champanhe' },
   ]
   const rule = rules.find(item => item.match.test(normalized) && item.unit === baseUnit)
   if (!rule || !Number.isFinite(baseAmount) || baseAmount <= 0) return null
