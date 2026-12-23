@@ -79,8 +79,10 @@ function App() {
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [canInstall, setCanInstall] = useState(false)
   const [updateReady, setUpdateReady] = useState(false)
+  const [persistentStorage, setPersistentStorage] = useState<boolean | null>(null)
 
   useEffect(() => {
+    if (navigator.storage?.persist) navigator.storage.persist().then(setPersistentStorage).catch(() => setPersistentStorage(false))
     getRecipes().then(setRecipes)
     getShopping().then(setShopping)
     getIngredientPrices().then(setIngredientPrices)
@@ -426,7 +428,7 @@ function App() {
 
       {page === 'Configurações' && <div className="page-content">
         <section className="page-intro"><span className="eyebrow">CUIDE DO SEU CADERNO</span><h1>Seu espaço.</h1><p>Suas receitas ficam neste dispositivo. O app pode abrir offline depois da primeira visita. Faça backups para manter tudo seguro.</p></section>
-        <div className="settings-panel"><div className="settings-icon"><CookingPot /></div><div><h3>Aplicativo e acesso offline</h3><p>Instale o Bueno Gusto na tela inicial ou no computador. Depois da primeira abertura online, as telas e seus dados locais ficam disponíveis sem conexão. Recursos de IA precisam de internet.</p>{canInstall ? <button className="add-button" onClick={installApp}>Instalar Bueno Gusto</button> : <small className="settings-hint">Se o navegador oferecer instalação, o botão aparecerá no topo.</small>}</div></div>
+        <div className="settings-panel"><div className="settings-icon"><CookingPot /></div><div><h3>Aplicativo e acesso offline</h3><p>Instale o Bueno Gusto na tela inicial ou no computador. Depois da primeira abertura online, as telas e seus dados locais ficam disponíveis sem conexão. Recursos de IA precisam de internet.</p><small className="settings-hint">Proteção de armazenamento: {persistentStorage === null ? 'verificando disponibilidade...' : persistentStorage ? 'solicitada e concedida pelo navegador' : 'não concedida ou não suportada pelo navegador'}.</small>{canInstall ? <button className="add-button" onClick={installApp}>Instalar Bueno Gusto</button> : <small className="settings-hint">Se o navegador oferecer instalação, o botão aparecerá no topo.</small>}</div></div>
         <div className="settings-panel"><div className="settings-icon"><Download /></div><div><h3>Backup das suas receitas</h3><p>Exporte receitas, listas de compras e histórico de preços em um arquivo JSON. Guarde-o em um lugar seguro. A restauração substitui os dados atuais deste dispositivo.</p><button className="add-button" onClick={exportBackup}><Download size={16} /> Exportar backup</button></div></div>
         <div className="settings-panel"><div className="settings-icon"><Upload /></div><div><h3>Restaurar um backup</h3><p>Restaure receitas, listas de compras e histórico de preços de um backup Bueno Gusto.</p><label className="subtle-button upload-label"><Upload size={15} /> Escolher arquivo<input type="file" accept="application/json,.json" onChange={e => importBackup(e.target.files?.[0])} hidden /></label></div></div>
         <div className="privacy-note"><Leaf size={18} /><span><b>Privacidade em primeiro lugar.</b> Não existe conta ou sincronização em nuvem nesta versão. Receitas, listas e preços ficam no armazenamento local do navegador. O cache offline não substitui backups.</span></div>
