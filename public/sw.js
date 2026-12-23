@@ -31,7 +31,27 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || request.headers.has('range')) return
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
+  if (url.origin !== self.location.origin) {
+    if (request.destination === 'image' && url.protocol === 'https:') {
+      event.respondWith((async () => {
+        const imageCache = await caches.open(CACHE_PREFIX + 'images-v1')
+        const cachedImage = await imageCache.match(request)
+        if (cachedImage) return cachedImage
+        try {
+          const response = await fetch(request)
+          if (response.ok || response.type === 'opaque') {
+            await imageCache.put(request, response.clone())
+            await trimCache(CACHE_PREFIX + 'images-v1')
+          }
+          return response
+        } catch {
+          return new Response('', { status: 504, statusText: 'Image unavailable offline' })
+        }
+      })())
+    }
+    return
+  }
+  if (url.pathname.startsWith('/api/')) return
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
