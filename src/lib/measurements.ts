@@ -51,9 +51,11 @@ export function formatQuantity(value: number): string {
 export function formatMeasurement(amount: number, unit: string): string {
   let canonical = canonicalUnit(unit)
   let quantity = amount
-  if (canonical === 'g' && Math.abs(quantity) >= 1000) { quantity /= 1000; canonical = 'kg' }
-  else if (canonical === 'mg' && Math.abs(quantity) >= 1000) { quantity /= 1000; canonical = 'g' }
-  else if (canonical === 'ml' && Math.abs(quantity) >= 1000) { quantity /= 1000; canonical = 'l' }
+  let useMetricDecimal = false
+
+  if (canonical === 'g' && Math.abs(quantity) >= 1000) { quantity /= 1000; canonical = 'kg'; useMetricDecimal = true }
+  else if (canonical === 'mg' && Math.abs(quantity) >= 1000) { quantity /= 1000; canonical = 'g'; useMetricDecimal = true }
+  else if (canonical === 'ml' && Math.abs(quantity) >= 1000) { quantity /= 1000; canonical = 'l'; useMetricDecimal = true }
 
   const plural: Record<string, string> = {
     'colher de chá': 'colheres de chá',
@@ -69,7 +71,10 @@ export function formatMeasurement(amount: number, unit: string): string {
     'ramo': 'ramos'
   }
   const label = Math.abs(quantity - 1) < 0.0001 ? canonical : (plural[canonical] || canonical)
-  return formatQuantity(quantity) + ' ' + label
+  const formattedQuantity = useMetricDecimal
+    ? Number(quantity.toFixed(3)).toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+    : formatQuantity(quantity)
+  return formattedQuantity + ' ' + label
 }
 
 export function convertMeasurement(amount: number, from: string, to: string): number | null {
