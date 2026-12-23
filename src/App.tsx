@@ -96,12 +96,12 @@ function App() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [recipes, query, page, categoryFilter])
 
-  const addRecipesToShopping = async (sourceRecipes: Recipe[]) => {
+  const addRecipesToShopping = async (sourceRecipes: Recipe[], scaleToSelectedServings = false) => {
     const existing = [...shopping]
     const targetList = activeShoppingList || shoppingLists[0]?.id || 'default-list'
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
     sourceRecipes.forEach(recipe => recipe.ingredients.forEach(ingredient => {
-      const amount = ingredient.amount * servings / recipe.servings
+      const amount = ingredient.amount * (scaleToSelectedServings ? servings / recipe.servings : 1)
       const found = existing.find(item => (item.listId || 'default-list') === targetList && normalize(item.name) === normalize(ingredient.name) && normalize(item.unit) === normalize(ingredient.unit))
       if (found) found.amount += amount
       else existing.push({ id: crypto.randomUUID(), listId: targetList, name: ingredient.name, amount, unit: ingredient.unit, checked: false })
@@ -112,7 +112,7 @@ function App() {
     setShopping(existing); setShoppingLists(await getShoppingLists()); setSelectedShoppingRecipes([])
     notify(sourceRecipes.length > 1 ? 'Ingredientes consolidados na lista!' : 'Ingredientes adicionados à lista')
   }
-  const addIngredients = async (recipe: Recipe) => addRecipesToShopping([recipe])
+  const addIngredients = async (recipe: Recipe) => addRecipesToShopping([recipe], true)
   const createShoppingList = async () => {
     const name = window.prompt('Nome da nova lista:')
     if (!name?.trim()) return
