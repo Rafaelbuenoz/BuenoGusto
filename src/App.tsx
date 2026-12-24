@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet, ImagePlus } from 'lucide-react'
+import { BookOpen, ChefHat, Heart, Home, Search, ShoppingBasket, Settings, Plus, Clock3, Users, ArrowRight, Sparkles, X, Check, Trash2, Download, Upload, ChevronRight, Leaf, CookingPot, Play, Pause, RotateCcw, Camera, ArrowLeft, Timer, Wallet, ImagePlus, Pencil } from 'lucide-react'
 import type { Recipe, ShoppingItem, ShoppingList, IngredientPrice } from './types'
 import { getRecipes, saveRecipe, deleteRecipe, getShopping, saveShopping, getShoppingLists, saveShoppingList, deleteShoppingList, deleteShoppingItem, getIngredientPrices, saveIngredientPrice, deleteIngredientPrice, replaceAllData } from './lib/db'
 import { validateBackupData } from './lib/backup'
@@ -98,6 +98,7 @@ function App() {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [shopping, setShopping] = useState<ShoppingItem[]>([])
   const [ingredientPrices, setIngredientPrices] = useState<IngredientPrice[]>([])
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null)
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([])
   const [activeShoppingList, setActiveShoppingList] = useState('default-list')
   const [selectedShoppingRecipes, setSelectedShoppingRecipes] = useState<string[]>([])
@@ -311,6 +312,29 @@ function App() {
     setIngredientPrices(await getIngredientPrices())
     notify('Preço registrado no histórico')
   }
+  const updateIngredientPrice = async (id: string, form: FormData) => {
+    const current = ingredientPrices.find(entry => entry.id === id)
+    if (!current) return
+    const ingredientName = String(form.get('ingredientName') || '').trim()
+    const quantity = Number(form.get('quantity'))
+    const unitPrice = Number(String(form.get('unitPrice') || '').replace(',', '.'))
+    const unit = canonicalUnit(String(form.get('unit') || '').trim())
+    if (!ingredientName || !unit || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0) {
+      notify('Confira ingrediente, quantidade e preço'); return
+    }
+    await saveIngredientPrice({
+      ...current,
+      ingredientName,
+      quantity,
+      unit,
+      totalPrice: quantity * unitPrice,
+      store: String(form.get('store') || '').trim(),
+      purchasedAt: String(form.get('purchasedAt') || current.purchasedAt)
+    })
+    setIngredientPrices(await getIngredientPrices())
+    setEditingPriceId(null)
+    notify('Compra atualizada')
+  }
   const removeIngredientPrice = async (id: string) => {
     await deleteIngredientPrice(id)
     setIngredientPrices(await getIngredientPrices())
@@ -483,7 +507,7 @@ function App() {
       {page === 'Custos' && <div className="page-content">
         <section className="page-intro"><span className="eyebrow">CADA INGREDIENTE CONTA</span><h1>Custos da cozinha.</h1><p>Registre o que você paga e acompanhe o custo estimado das suas receitas.</p></section>
         <div className="cost-summary">
-          <div><span>GASTO GERAL</span><strong>{formatMoney(ingredientPrices.reduce((sum, entry) => sum + entry.totalPrice, 0))}</strong><small>soma de todas as compras registradas</small></div><div><span>INGREDIENTES COM PREÇO</span><strong>{new Set(ingredientPrices.map(entry => normalizeCostName(entry.ingredientName))).size}</strong><small>itens no histórico</small></div>
+          <div><span>CUSTO GERAL</span><strong>{formatMoney(ingredientPrices.reduce((sum, entry) => sum + entry.totalPrice, 0))}</strong><small>soma de todas as compras registradas</small></div><div><span>INGREDIENTES COM PREÇO</span><strong>{new Set(ingredientPrices.map(entry => normalizeCostName(entry.ingredientName))).size}</strong><small>itens no histórico</small></div>
           <div><span>RECEITAS CADASTRADAS</span><strong>{recipes.length}</strong><small>no seu caderno</small></div>
           <div><span>REGISTROS DE PREÇO</span><strong>{ingredientPrices.length}</strong><small>compras registradas</small></div>
         </div>
@@ -501,7 +525,7 @@ function App() {
           {recipes.length ? <div className="cost-recipe-grid">{recipes.map(recipe => { const cost = recipeCost(recipe, ingredientPrices); return <article className="cost-recipe-card" key={recipe.id}><div><span>{recipe.category}</span><h3>{recipe.title}</h3></div><strong>{cost.known ? formatMoney(cost.total) : 'Sem dados'}</strong><small>{cost.known ? formatMoney(cost.total / recipe.servings) + ' por porção' : 'Registre os preços dos ingredientes'}</small><div className="cost-coverage"><i style={{ width: (cost.totalIngredients ? cost.known / cost.totalIngredients * 100 : 0) + '%' }} /></div><small>{cost.known} de {cost.totalIngredients} ingredientes com preço</small>{cost.missing.length > 0 && <p>Faltando: {cost.missing.slice(0,3).map(item => item.name).join(', ')}{cost.missing.length > 3 ? '…' : ''}</p>}</article> })}</div> : <div className="empty-state"><BookOpen size={28} /><h3>Adicione uma receita primeiro</h3><p>Os custos aparecem aqui assim que você cadastrar suas receitas.</p></div>}
         </section>
         <section className="price-history-section"><div className="cost-section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Histórico de preços</h2><p>Os registros mais recentes aparecem primeiro.</p></div></div>
-          {ingredientPrices.length ? [...ingredientPrices].sort((a,b) => b.purchasedAt.localeCompare(a.purchasedAt)).map(entry => <article className="price-history-item" key={entry.id}><div className="price-history-info"><b>{entry.ingredientName}</b><small>{entry.quantity} {entry.unit} <span>·</span> {new Date(entry.purchasedAt + 'T12:00:00').toLocaleDateString('pt-BR')}{entry.store && <><span>·</span> {entry.store}</>}</small></div><div className="price-history-values"><strong>{formatMoney(entry.totalPrice)}</strong><small>{formatMoney(entry.totalPrice / entry.quantity)} por {entry.unit}</small></div><button className="icon-button danger-button" onClick={() => removeIngredientPrice(entry.id)} aria-label="Excluir registro"><Trash2 size={15} /></button></article>) : <div className="empty-state compact"><Wallet size={28} /><h3>Nenhum preço registrado</h3><p>Adicione sua primeira compra para começar a calcular.</p></div>}
+          {ingredientPrices.length ? [...ingredientPrices].sort((a,b) => b.purchasedAt.localeCompare(a.purchasedAt)).map(entry => <article className="price-history-item" key={entry.id}>{editingPriceId === entry.id ? <form className="cost-edit-form" onSubmit={e => { e.preventDefault(); updateIngredientPrice(entry.id, new FormData(e.currentTarget)) }}><label>Ingrediente<input name="ingredientName" defaultValue={entry.ingredientName} required /></label><div className="cost-form-row"><label>Quantidade<input name="quantity" type="number" min="0.001" step="any" defaultValue={entry.quantity} required /></label><label>Unidade<input name="unit" defaultValue={entry.unit} required /></label></div><div className="cost-form-row"><label>Preço por unidade (R$)<input name="unitPrice" type="number" min="0" step="0.01" defaultValue={(entry.totalPrice / entry.quantity).toFixed(2)} required /></label><label>Data<input name="purchasedAt" type="date" defaultValue={entry.purchasedAt} /></label></div><label>Mercado / fornecedor<input name="store" defaultValue={entry.store} /></label><div className="cost-edit-actions"><button className="add-button" type="submit"><Check size={15} /> Salvar</button><button className="secondary-button" type="button" onClick={() => setEditingPriceId(null)}>Cancelar</button></div></form> : <><div className="price-history-info"><b>{entry.ingredientName}</b><small>{entry.quantity} {entry.unit} <span>·</span> {new Date(entry.purchasedAt + 'T12:00:00').toLocaleDateString('pt-BR')}{entry.store && <><span>·</span> {entry.store}</>}</small></div><div className="price-history-values"><strong>{formatMoney(entry.totalPrice)}</strong><small>{formatMoney(entry.totalPrice / entry.quantity)} por {entry.unit}</small></div><div className="price-history-actions"><button className="icon-button" onClick={() => setEditingPriceId(entry.id)} aria-label="Editar compra"><Pencil size={15} /></button><button className="icon-button danger-button" onClick={() => removeIngredientPrice(entry.id)} aria-label="Excluir registro"><Trash2 size={15} /></button></div></>}</article>) : <div className="empty-state compact"><Wallet size={28} /><h3>Nenhum preço registrado</h3><p>Adicione sua primeira compra para começar a calcular.</p></div>}
         </section>
         <p className="cost-disclaimer">Estimativas baseadas nos preços que você registra. Itens sem preço cadastrado ficam fora do total até serem informados. Unidades de massa e volume são convertidas entre si apenas dentro da mesma dimensão. Medidas caseiras não são convertidas para gramas sem densidade específica do ingrediente.</p>
       </div>}
