@@ -899,3 +899,77 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
     justify-self: end;
   }
 }
+
+
+/* Price history: harden text wrapping and prevent grid children from widening cards. */
+.price-history-section,
+.price-history-section * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.price-history-section {
+  width: 100%;
+  max-width: 1380px;
+}
+.price-history-section .price-history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 180px) 36px;
+  align-items: center;
+  gap: 12px 16px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.price-history-section .price-history-info,
+.price-history-section .price-history-values {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.price-history-section .price-history-info b,
+.price-history-section .price-history-info small,
+.price-history-section .price-history-values small {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.price-history-section .price-history-values {
+  align-items: flex-end;
+  overflow-wrap: anywhere;
+}
+.price-history-section .price-history-values strong {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(13px, 1vw, 16px);
+}
+.price-history-section .price-history-item > button {
+  justify-self: end;
+  flex: none;
+}
+@media (max-width: 700px) {
+  .price-history-section {
+    padding: 18px 12px;
+  }
+  .price-history-section .price-history-item {
+    grid-template-columns: minmax(0, 1fr) 36px;
+    gap: 10px 12px;
+    padding: 13px 11px;
+  }
+  .price-history-section .price-history-info {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .price-history-section .price-history-values {
+    grid-column: 1;
+    grid-row: 2;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .price-history-section .price-history-item > button {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
