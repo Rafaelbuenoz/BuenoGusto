@@ -1032,3 +1032,12 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.price-history-section .price-history-item {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 180px) 76px;
+}
+@media (max-width: 700px) {
+  .price-history-section .price-history-item {
+    grid-template-columns: minmax(0, 1fr) 76px;
+  }
+}
