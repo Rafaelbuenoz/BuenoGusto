@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'bueno-gusto-'
-const CACHE = CACHE_PREFIX + 'shell-v8'
+const CACHE = CACHE_PREFIX + 'shell-v9'
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.svg', '/icon-512.svg']
 const MAX_RUNTIME_ENTRIES = 90
 
