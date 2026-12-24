@@ -748,127 +748,84 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
   .recipe-package-stepper { align-self: flex-end; }
 }
 
-/* Price history: calm, readable rows with a clear price hierarchy. */
-.price-history-section { min-width: 0; padding: 26px 28px; overflow: hidden; }
-.price-history-section .cost-section-heading { margin-bottom: 20px; }
-.price-history-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 38px;
-  align-items: center;
-  gap: 18px;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 16px 4px;
-  box-sizing: border-box;
-  border: 0;
-  border-top: 1px solid #edf0eb;
-  border-radius: 0;
-  background: transparent;
-}
-.price-history-info { display: grid; gap: 6px; min-width: 0; }
-.price-history-info b {
-  color: #263e2e;
-  font: 700 14px 'Manrope', sans-serif;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.price-history-info small {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  min-width: 0;
-  color: #89948a;
-  font: 500 11px 'Manrope', sans-serif;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.price-history-info small span { color: #c0c9bf; }
-.price-history-values { display: grid; gap: 4px; justify-items: end; text-align: right; }
-.price-history-values strong {
-  color: #205239;
-  font: 800 16px 'Manrope', sans-serif;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.price-history-values small {
-  color: #89948a;
-  font: 500 10px 'Manrope', sans-serif;
-  white-space: nowrap;
-}
-.price-history-item > button {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border: 1px solid #f0e8e5;
-  border-radius: 10px;
-  background: #fff8f6;
-}
-.price-history-item > button:hover { background: #fcece8; }
-@media (max-width: 700px) {
-  .price-history-section { padding: 20px 16px; border-radius: 14px; }
-  .price-history-item { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 14px 0; }
-  .price-history-info { grid-column: 1 / -1; }
-  .price-history-values { grid-column: 1; grid-row: 2; justify-items: start; text-align: left; }
-  .price-history-values strong { font-size: 15px; }
-  .price-history-values small { white-space: normal; }
-  .price-history-item > button { grid-column: 2; grid-row: 2; justify-self: end; }
-}
-
-
-/* Price history: align the content inside each row and keep it away from the edges. */
+/* Price history: single, consistent layout for desktop and mobile. */
 .price-history-section {
+  display: block;
   width: 100%;
-  min-width: 0;
   max-width: 1380px;
-  padding: 28px 30px;
-  overflow: visible;
+  min-width: 0;
+  margin: 0 auto 30px;
+  padding: 28px clamp(18px, 2.2vw, 30px);
   box-sizing: border-box;
+  overflow: visible;
+  border: 1px solid #e5ebe3;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--soft-shadow);
 }
 .price-history-section .cost-section-heading {
-  padding: 0 8px;
-  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 0 2px;
+}
+.price-history-section .cost-section-heading > div { min-width: 0; }
+.price-history-section .cost-section-heading h2 {
+  margin: 7px 0 5px;
+  overflow-wrap: anywhere;
+}
+.price-history-section .cost-section-heading p {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .price-history-section .price-history-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(170px, max-content) 38px;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, max-content) 40px;
   align-items: center;
-  justify-content: stretch;
-  gap: 18px;
+  gap: 14px 20px;
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 18px 22px;
+  padding: 17px 18px;
   box-sizing: border-box;
-  border: 1px solid #e9eee8;
+  border: 1px solid #e8eee6;
   border-radius: 12px;
   background: #fff;
 }
+.price-history-section .price-history-item + .price-history-item { margin-top: 10px; }
 .price-history-section .price-history-info {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  justify-items: start;
-  gap: 7px;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
+  min-width: 0;
 }
 .price-history-section .price-history-info b {
   display: block;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
   color: #263e2e;
-  font: 700 14px/1.4 'Manrope', sans-serif;
+  font: 700 14px/1.45 'Manrope', sans-serif;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .price-history-section .price-history-info small {
-  display: block;
-  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+  width: 100%;
+  min-width: 0;
   color: #89948a;
   font: 500 11px/1.6 'Manrope', sans-serif;
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.price-history-section .price-history-info small span { color: #c0c9bf; }
 .price-history-section .price-history-values {
   display: flex;
   flex-direction: column;
@@ -885,8 +842,9 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
   font-variant-numeric: tabular-nums;
 }
 .price-history-section .price-history-values small {
+  max-width: 100%;
   color: #89948a;
-  font: 500 10px/1.4 'Manrope', sans-serif;
+  font: 500 10px/1.5 'Manrope', sans-serif;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -897,21 +855,31 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
   align-self: center;
   width: 36px;
   height: 36px;
+  min-width: 36px;
   padding: 0;
-  flex: none;
+  border: 1px solid #f0e8e5;
+  border-radius: 10px;
+  background: #fff8f6;
 }
 .price-history-section .price-history-item > button svg {
   display: block;
   width: 16px;
   height: 16px;
 }
+.price-history-section .price-history-item > button:hover { background: #fcece8; }
+
 @media (max-width: 700px) {
-  .price-history-section { padding: 20px 14px; }
-  .price-history-section .cost-section-heading { padding: 0 4px; }
+  .price-history-section {
+    width: 100%;
+    margin-bottom: 22px;
+    padding: 20px 14px;
+    border-radius: 14px;
+  }
+  .price-history-section .cost-section-heading { margin-bottom: 14px; padding: 0 2px; }
   .price-history-section .price-history-item {
-    grid-template-columns: minmax(0, 1fr) 36px;
-    gap: 12px 10px;
-    padding: 16px 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: 10px 12px;
+    padding: 14px 12px;
   }
   .price-history-section .price-history-info {
     grid-column: 1 / -1;
@@ -923,8 +891,11 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
     align-items: flex-start;
     text-align: left;
   }
+  .price-history-section .price-history-values strong { font-size: 15px; }
+  .price-history-section .price-history-values small { text-align: left; }
   .price-history-section .price-history-item > button {
     grid-column: 2;
     grid-row: 2;
+    justify-self: end;
   }
 }
