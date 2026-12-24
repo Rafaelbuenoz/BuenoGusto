@@ -973,3 +973,62 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
     justify-self: end;
   }
 }
+
+
+/* Inline purchase editing */
+.price-history-section .price-history-item {
+  align-items: center;
+}
+.price-history-section .price-history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.price-history-section .price-history-actions .icon-button {
+  flex: 0 0 34px;
+}
+.price-history-section .cost-edit-form {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.price-history-section .cost-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.price-history-section .cost-edit-form input {
+  width: 100%;
+  min-width: 0;
+}
+.price-history-section .cost-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.price-history-section .cost-edit-actions button {
+  min-height: 38px;
+}
+.price-history-section .cost-edit-form .cost-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 700px) {
+  .price-history-section .price-history-actions {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .price-history-section .cost-edit-form .cost-form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
