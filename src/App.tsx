@@ -47,7 +47,16 @@ function displayedPurchaseCount(item: Pick<ShoppingItem, 'name' | 'amount' | 'un
     : initialPurchaseCount(item)
 }
 function shoppingQuantityLabel(item: ShoppingItem) {
-  return { main: item.name, detail: formatMeasurement(item.amount, item.unit) }
+  const pack = packageInfo(item.name, item.amount, item.unit)
+  if (!pack) return { main: item.name, detail: formatMeasurement(item.amount, item.unit) }
+
+  const count = displayedPurchaseCount(item)
+  const unit = canonicalUnit(item.unit)
+  const packageAmount = count * pack.size
+  const displayedAmount = unit === 'kg' ? packageAmount / 1000
+    : unit === 'l' ? packageAmount / 1000
+    : packageAmount
+  return { main: item.name, detail: formatMeasurement(displayedAmount, unit) }
 }
 function purchaseUnitLabel(item: ShoppingItem) {
   const pack = packageInfo(item.name, item.amount, item.unit)
