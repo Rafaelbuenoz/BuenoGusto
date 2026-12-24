@@ -747,3 +747,35 @@ button,input,textarea,select{font-family:'Manrope','DM Sans',sans-serif}
   .recipe-package-control { align-items: flex-start; flex-direction: column; }
   .recipe-package-stepper { align-self: flex-end; }
 }
+
+/* Price history: keep long names, stores and unit labels inside the card. */
+.price-history-section { min-width: 0; overflow: hidden; }
+.price-history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.price-history-item > div { min-width: 0; }
+.price-history-item b,
+.price-history-item small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.45;
+}
+.price-history-item strong { white-space: nowrap; }
+.price-history-item > button { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .price-history-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 12px;
+  }
+  .price-history-item > div { grid-column: 1 / -1; }
+  .price-history-item > strong { grid-column: 1; grid-row: 2; justify-self: start; margin: 0; }
+  .price-history-item > small { grid-column: 1; grid-row: 3; }
+  .price-history-item > button { grid-column: 2; grid-row: 2 / 4; justify-self: end; }
+}
