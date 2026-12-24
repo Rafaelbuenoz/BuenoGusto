@@ -18,7 +18,8 @@ const nav: { label: Page; icon: typeof Home }[] = [
 function packageInfo(name: string, amount: number, unit: string) {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
   const normalizedName = normalize(name)
-  const normalizedUnit = normalize(canonicalUnit(unit))
+  const rawUnit = normalize(canonicalUnit(unit))
+  const normalizedUnit = rawUnit === 'pacotes' ? 'pacote' : rawUnit
   let quantity = amount
   let dimensionUnit = normalizedUnit
   if (normalizedUnit === 'kg') { quantity *= 1000; dimensionUnit = 'g' }
@@ -35,12 +36,15 @@ function packageInfo(name: string, amount: number, unit: string) {
 }
 function initialPurchaseCount(item: Pick<ShoppingItem, 'name' | 'amount' | 'unit'>) {
   const pack = packageInfo(item.name, item.amount, item.unit)
-  if (pack) {
-    const normalizedUnit = canonicalUnit(item.unit)
-    const quantity = normalizedUnit === 'kg' ? item.amount * 1000 : normalizedUnit === 'l' ? item.amount * 1000 : item.amount
-    return Math.max(1, Math.ceil(quantity / pack.size))
-  }
-  return Math.max(1, Math.ceil(item.amount))
+  if (!pack) return Math.max(1, Math.ceil(item.amount))
+  const normalizedUnit = canonicalUnit(item.unit)
+  const quantity = normalizedUnit === 'kg' ? item.amount * 1000 : normalizedUnit === 'l' ? item.amount * 1000 : item.amount
+  return Math.max(1, Math.ceil(quantity / pack.size))
+}
+function displayedPurchaseCount(item: Pick<ShoppingItem, 'name' | 'amount' | 'unit' | 'purchaseCount' | 'purchaseCountManual'>) {
+  return item.purchaseCountManual && item.purchaseCount !== undefined
+    ? Math.max(1, item.purchaseCount)
+    : initialPurchaseCount(item)
 }
 function shoppingQuantityLabel(item: ShoppingItem) {
   return { main: item.name, detail: formatMeasurement(item.amount, item.unit) }
@@ -212,13 +216,19 @@ function App() {
     sourceRecipes.forEach(recipe => recipe.ingredients.forEach(ingredient => {
       const amount = scaleIngredientAmount(ingredient.amount, recipe.servings, scaleToSelectedServings ? servings : recipe.servings)
       const newItemBase = { name: ingredient.name, amount, unit: ingredient.unit }
-      const packageCount = ingredient.purchaseCount !== undefined
-        ? Math.max(1, Math.ceil(ingredient.purchaseCount * (scaleToSelectedServings ? servings / recipe.servings : 1)))
+      const servingFactor = scaleToSelectedServings ? servings / recipe.servings : 1
+      const packageCount = ingredient.purchaseCountManual && ingredient.purchaseCount !== undefined
+        ? Math.max(1, Math.ceil(ingredient.purchaseCount * servingFactor))
         : initialPurchaseCount(newItemBase)
       const found = existing.find(item => (item.listId || 'default-list') === targetList && normalize(item.name) === normalize(ingredient.name) && normalize(item.unit) === normalize(ingredient.unit))
-      if (found) { found.amount += amount; found.purchaseCount = (found.purchaseCount ?? initialPurchaseCount(found)) + packageCount; found.checked = false }
-      else {
-        const newItem: ShoppingItem = { id: crypto.randomUUID(), listId: targetList, ...newItemBase, checked: false, purchaseCount: packageCount }
+      if (found) {
+        found.amount += amount
+        found.purchaseCount = found.purchaseCountManual
+          ? (found.purchaseCount ?? displayedPurchaseCount(found)) + packageCount
+          : initialPurchaseCount(found)
+        found.checked = false
+      } else {
+        const newItem: ShoppingItem = { id: crypto.randomUUID(), listId: targetList, ...newItemBase, checked: false, purchaseCount: packageCount, purchaseCountManual: ingredient.purchaseCountManual === true }
         existing.push(newItem)
       }
     }))
@@ -230,9 +240,9 @@ function App() {
   }
   const addIngredients = async (recipe: Recipe) => addRecipesToShopping([recipe], true)
   const changePurchaseCount = async (item: ShoppingItem, delta: number) => {
-    const current = item.purchaseCount ?? initialPurchaseCount(item)
+    const current = displayedPurchaseCount(item)
     const next = Math.max(1, current + delta)
-    const updated = { ...item, purchaseCount: next }
+    const updated = { ...item, purchaseCount: next, purchaseCountManual: true }
     await saveShopping(updated)
     setShopping(items => items.map(entry => entry.id === item.id ? updated : entry))
   }
@@ -455,7 +465,7 @@ function App() {
           <section className="recipe-picker"><div><h3>Adicionar receitas</h3><p>Selecione uma ou mais receitas. Ingredientes iguais e com a mesma unidade serão somados.</p></div><div className="recipe-picker-grid">{recipes.map(recipe => <label key={recipe.id} className="recipe-pick"><input type="checkbox" checked={selectedShoppingRecipes.includes(recipe.id)} onChange={e => setSelectedShoppingRecipes(ids => e.target.checked ? [...ids, recipe.id] : ids.filter(id => id !== recipe.id))} /><span>{recipe.title}</span><small>{recipe.ingredients.length} ingredientes</small></label>)}</div><button className="add-button" disabled={!selectedShoppingRecipes.length} onClick={() => addRecipesToShopping(recipes.filter(recipe => selectedShoppingRecipes.includes(recipe.id)))}><ShoppingBasket size={16} /> Adicionar selecionadas ({selectedShoppingRecipes.length})</button></section>
         </div>
         <div className="shopping-panel"><div className="shopping-head"><div><h2>{shoppingLists.find(list => list.id === activeShoppingList)?.name || 'Sua lista'}</h2><span>{shopping.filter(x => (x.listId || 'default-list') === activeShoppingList && x.checked).length} de {shopping.filter(x => (x.listId || 'default-list') === activeShoppingList).length} itens comprados</span></div><button className="subtle-button" onClick={async () => { const target = shopping.filter(x => (x.listId || 'default-list') === activeShoppingList); for (const item of target) await deleteShoppingItem(item.id); setShopping(s => s.filter(x => (x.listId || 'default-list') !== activeShoppingList)); notify('Lista limpa') }}><Trash2 size={15} /> Limpar lista</button></div>
-          {shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).length ? shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).map(item => <div className={'shopping-item ' + (item.checked ? 'checked' : '')} key={item.id}><label className="shopping-item-check"><input type="checkbox" checked={item.checked} onChange={async e => { const next = { ...item, checked: e.target.checked }; await saveShopping(next); setShopping(s => s.map(x => x.id === item.id ? next : x)) }} /><span className="checkmark"><Check size={13} /></span><span className="shopping-name">{shoppingQuantityLabel(item).main}</span></label><small className="shopping-quantity">{shoppingQuantityLabel(item).detail}</small><div className="purchase-stepper"><button type="button" aria-label={'Diminuir ' + item.name} disabled={(item.purchaseCount ?? initialPurchaseCount(item)) <= 1} onClick={() => changePurchaseCount(item, -1)}>−</button><strong>{item.purchaseCount ?? initialPurchaseCount(item)}</strong><span>{purchaseUnitLabel(item)}{(item.purchaseCount ?? initialPurchaseCount(item)) > 1 ? 's' : ''}</span><button type="button" aria-label={'Aumentar ' + item.name} onClick={() => changePurchaseCount(item, 1)}>+</button></div></div>) : <div className="empty-state compact"><ShoppingBasket size={28} /><h3>Sua lista está vazia</h3><p>Selecione receitas acima para montar sua lista.</p></div>}
+          {shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).length ? shopping.filter(item => (item.listId || 'default-list') === activeShoppingList).map(item => <div className={'shopping-item ' + (item.checked ? 'checked' : '')} key={item.id}><label className="shopping-item-check"><input type="checkbox" checked={item.checked} onChange={async e => { const next = { ...item, checked: e.target.checked }; await saveShopping(next); setShopping(s => s.map(x => x.id === item.id ? next : x)) }} /><span className="checkmark"><Check size={13} /></span><span className="shopping-name">{shoppingQuantityLabel(item).main}</span></label><small className="shopping-quantity">{shoppingQuantityLabel(item).detail}</small><div className="purchase-stepper"><button type="button" aria-label={'Diminuir ' + item.name} disabled={displayedPurchaseCount(item) <= 1} onClick={() => changePurchaseCount(item, -1)}>−</button><strong>{displayedPurchaseCount(item)}</strong><span>{purchaseUnitLabel(item)}{displayedPurchaseCount(item) > 1 ? 's' : ''}</span><button type="button" aria-label={'Aumentar ' + item.name} onClick={() => changePurchaseCount(item, 1)}>+</button></div></div>) : <div className="empty-state compact"><ShoppingBasket size={28} /><h3>Sua lista está vazia</h3><p>Selecione receitas acima para montar sua lista.</p></div>}
         </div>
       </div>}
 
@@ -499,21 +509,22 @@ function App() {
 
     {selected && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}><div className="recipe-modal"><button className="modal-close" onClick={() => setSelected(null)}><X /></button><img className="modal-image" src={selected.image} alt="" /><div className="modal-content"><span className="eyebrow">{selected.category} · {selected.difficulty}</span><h2>{selected.title}</h2><p>{selected.description}</p><div className="recipe-facts"><span><Clock3 size={15} /> {selected.prepMinutes + selected.cookMinutes} min</span><span><Users size={15} /> {servings} porções</span></div><div className="servings-control"><b>Porções</b><div><button onClick={() => setServings(s => Math.max(1, s - 1))}>−</button><strong>{servings}</strong><button onClick={() => setServings(s => s + 1)}>+</button></div></div><button className="add-button full-button" onClick={() => addIngredients(selected)}><ShoppingBasket size={17} /> Adicionar ingredientes à lista</button><button className="add-button full-button cooking-start" onClick={() => startCooking(selected)}><ChefHat size={17} /> Começar a cozinhar</button><div className="recipe-management"><button className="subtle-button" onClick={() => startEditing(selected)}><Settings size={15} /> Editar receita</button><button className="subtle-button danger-button" onClick={() => removeRecipe(selected)}><Trash2 size={15} /> Excluir</button></div><h3>Ingredientes</h3><ul className="ingredient-list recipe-ingredient-list">{selected.ingredients.map(i => {
   const packageAvailable = packageInfo(i.name, i.amount, i.unit) !== null
-  const packageCount = i.purchaseCount ?? initialPurchaseCount(i)
+  const scaledAmount = scaleIngredientAmount(i.amount, selected.servings, servings)
+  const packageCount = displayedPurchaseCount({ ...i, amount: scaledAmount })
   return <li key={i.id} className={packageAvailable ? 'recipe-ingredient-packaged' : ''}>
     <span className="recipe-ingredient-name">{i.name}</span>
-    <b className="recipe-ingredient-measure">{formatMeasurement(scaleIngredientAmount(i.amount, selected.servings, servings), i.unit)}</b>
+    <b className="recipe-ingredient-measure">{formatMeasurement(scaledAmount, i.unit)}</b>
     {packageAvailable && <div className="recipe-package-control" aria-label={'Quantidade de embalagens para ' + i.name}>
       <small>Embalagens para a receita</small>
       <div className="recipe-package-stepper">
         <button type="button" aria-label={'Diminuir embalagens de ' + i.name} disabled={packageCount <= 1} onClick={async () => {
-          const updated = { ...selected, ingredients: selected.ingredients.map(item => item.id === i.id ? { ...item, purchaseCount: Math.max(1, packageCount - 1) } : item) }
+          const updated = { ...selected, ingredients: selected.ingredients.map(item => item.id === i.id ? { ...item, purchaseCount: Math.max(1, packageCount - 1), purchaseCountManual: true } : item) }
           setSelected(updated); await updateRecipe(updated)
         }}>−</button>
         <strong>{packageCount}</strong>
         <span>{packageInfo(i.name, i.amount, i.unit)?.label}{packageCount > 1 ? 's' : ''}</span>
         <button type="button" aria-label={'Aumentar embalagens de ' + i.name} onClick={async () => {
-          const updated = { ...selected, ingredients: selected.ingredients.map(item => item.id === i.id ? { ...item, purchaseCount: packageCount + 1 } : item) }
+          const updated = { ...selected, ingredients: selected.ingredients.map(item => item.id === i.id ? { ...item, purchaseCount: packageCount + 1, purchaseCountManual: true } : item) }
           setSelected(updated); await updateRecipe(updated)
         }}>+</button>
       </div>
