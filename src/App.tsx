@@ -300,9 +300,10 @@ function App() {
   const addIngredientPrice = async (form: FormData) => {
     const ingredientName = String(form.get('ingredientName') || '').trim()
     const quantity = Number(form.get('quantity'))
-    const totalPrice = Number(String(form.get('totalPrice') || '').replace(',', '.'))
+    const unitPrice = Number(String(form.get('unitPrice') || '').replace(',', '.'))
+    const totalPrice = quantity * unitPrice
     const unit = canonicalUnit(String(form.get('unit') || '').trim())
-    if (!ingredientName || !unit || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(totalPrice) || totalPrice < 0) {
+    if (!ingredientName || !unit || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0) {
       notify('Confira ingrediente, quantidade e preço'); return
     }
     const entry: IngredientPrice = { id: crypto.randomUUID(), ingredientName, quantity, unit, totalPrice, store: String(form.get('store') || '').trim(), purchasedAt: String(form.get('purchasedAt') || new Date().toISOString().slice(0, 10)) }
@@ -482,16 +483,16 @@ function App() {
       {page === 'Custos' && <div className="page-content">
         <section className="page-intro"><span className="eyebrow">CADA INGREDIENTE CONTA</span><h1>Custos da cozinha.</h1><p>Registre o que você paga e acompanhe o custo estimado das suas receitas.</p></section>
         <div className="cost-summary">
-          <div><span>INGREDIENTES COM PREÇO</span><strong>{new Set(ingredientPrices.map(entry => normalizeCostName(entry.ingredientName))).size}</strong><small>itens no histórico</small></div>
+          <div><span>GASTO GERAL</span><strong>{formatMoney(ingredientPrices.reduce((sum, entry) => sum + entry.totalPrice, 0))}</strong><small>soma de todas as compras registradas</small></div><div><span>INGREDIENTES COM PREÇO</span><strong>{new Set(ingredientPrices.map(entry => normalizeCostName(entry.ingredientName))).size}</strong><small>itens no histórico</small></div>
           <div><span>RECEITAS CADASTRADAS</span><strong>{recipes.length}</strong><small>no seu caderno</small></div>
           <div><span>REGISTROS DE PREÇO</span><strong>{ingredientPrices.length}</strong><small>compras registradas</small></div>
         </div>
         <section className="cost-entry-panel">
-          <div className="cost-section-heading"><div><span className="eyebrow">NOVO REGISTRO</span><h2>Quanto você pagou?</h2><p>Informe o tamanho da embalagem e o preço total. O Bueno Gusto calcula o custo por unidade.</p></div></div>
+          <div className="cost-section-heading"><div><span className="eyebrow">NOVO REGISTRO</span><h2>Quanto você pagou?</h2><p>Informe quantas unidades comprou e o preço de cada uma. O total da compra será calculado automaticamente.</p></div></div>
           <form className="cost-form" onSubmit={e => { e.preventDefault(); addIngredientPrice(new FormData(e.currentTarget)); e.currentTarget.reset() }}>
             <label>Ingrediente<input name="ingredientName" list="cost-ingredient-options" required placeholder="Ex.: Chocolate ao leite" /><datalist id="cost-ingredient-options">{Array.from(new Set(recipes.flatMap(recipe => recipe.ingredients.map(item => item.name)))).map(name => <option key={name} value={name} />)}</datalist></label>
             <div className="cost-form-row"><label>Quantidade comprada<input name="quantity" type="number" min="0.001" step="any" required placeholder="Ex.: 1" /></label><label>Unidade<input name="unit" required placeholder="Ex.: kg, g, L, ml, un, colher de sopa" /></label></div>
-            <div className="cost-form-row"><label>Preço pago (R$)<input name="totalPrice" type="number" min="0" step="0.01" required placeholder="Ex.: 12.90" /></label><label>Data da compra<input name="purchasedAt" type="date" defaultValue={new Date().toISOString().slice(0,10)} /></label></div>
+            <div className="cost-form-row"><label>Preço por unidade (R$)<input name="unitPrice" type="number" min="0" step="0.01" required placeholder="Ex.: 2.79" /></label><label>Data da compra<input name="purchasedAt" type="date" defaultValue={new Date().toISOString().slice(0,10)} /></label></div>
             <label>Mercado / fornecedor (opcional)<input name="store" placeholder="Ex.: Supermercado do bairro" /></label>
             <button className="add-button" type="submit"><Plus size={16} /> Registrar preço</button>
           </form>
